@@ -36,11 +36,18 @@ func _ready() -> void:
 	add_child(body_shape)
 	highest_y = global_position.y
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		handle_mouse_motion(event.relative, Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+
+func handle_mouse_motion(relative: Vector2, mouse_captured: bool) -> void:
+	if not mouse_captured:
+		return
+	rotate_y(-relative.x * mouse_sensitivity)
+	head.rotate_x(-relative.y * mouse_sensitivity)
+	head.rotation.x = clamp(head.rotation.x, deg_to_rad(-89.0), deg_to_rad(89.0))
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * mouse_sensitivity)
-		head.rotate_x(-event.relative.y * mouse_sensitivity)
-		head.rotation.x = clamp(head.rotation.x, deg_to_rad(-89.0), deg_to_rad(89.0))
 	if event.is_action_pressed("ui_cancel"):
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

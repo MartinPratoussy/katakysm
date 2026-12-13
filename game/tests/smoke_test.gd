@@ -12,6 +12,7 @@ func _init() -> void:
 	test_debris_damage()
 	test_health_clamp_and_defeat()
 	test_player_reset()
+	test_mouse_look()
 	test_durations_and_presets()
 	test_phase_transitions()
 	test_staged_collapse()
@@ -61,6 +62,31 @@ func test_player_reset() -> void:
 	check(player.health == 100.0, "new run must restore full health")
 	check(player.play_active, "new run must reactivate the player")
 	check(player.position == Vector3(2.0, 1.0, 3.0), "new run must restore spawn position")
+	player.free()
+
+func test_mouse_look() -> void:
+	var player := CharacterBody3D.new()
+	player.set_script(PlayerController)
+	get_root().add_child(player)
+	player.head = Node3D.new()
+	player.add_child(player.head)
+	var previous_mouse_mode := Input.mouse_mode
+
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(100.0, 25.0)
+	player.handle_mouse_motion(motion.relative, true)
+	check(is_equal_approx(player.rotation.y, -0.2), "captured horizontal mouse motion must rotate player yaw")
+	check(is_equal_approx(player.head.rotation.x, -0.05), "captured vertical mouse motion must rotate camera pitch")
+
+	motion.relative = Vector2(0.0, 100000.0)
+	player.handle_mouse_motion(motion.relative, true)
+	check(player.head.rotation.x >= deg_to_rad(-89.0), "camera pitch must clamp at -89 degrees")
+
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var yaw_before := player.rotation.y
+	player.handle_mouse_motion(motion.relative, false)
+	check(is_equal_approx(player.rotation.y, yaw_before), "visible cursor must not rotate the camera")
+	Input.mouse_mode = previous_mouse_mode
 	player.free()
 
 func test_durations_and_presets() -> void:
