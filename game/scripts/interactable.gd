@@ -33,7 +33,7 @@ func interact() -> void:
 	complete()
 
 func complete() -> void:
-	if completed:
+	if completed or not interaction_enabled:
 		return
 	completed = true
 	interaction_completed.emit(target_id)
