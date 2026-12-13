@@ -29,6 +29,7 @@ var district_layout: Dictionary = {}
 var wind_notice_remaining := 0.0
 
 func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	setup_environment()
 	setup_world()
 	setup_player()
@@ -206,7 +207,7 @@ func start_event(preset_name: String) -> void:
 	objective_sequence.set_run_active(true)
 	if objective_sequence.objectives.size() > 0:
 		objective_sequence.start()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN
 	tornado.configure(preset_name)
 	_on_phase_changed(tornado.phase_name)
 
@@ -343,12 +344,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_IN and running:
+	if (what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_MOUSE_ENTER) and running:
 		set_cursor_captured(true)
 
 func set_cursor_captured(captured: bool) -> void:
 	if captured and running:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN
 	elif not captured:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 

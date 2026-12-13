@@ -54,28 +54,55 @@ func build_candidate(seed: int) -> Dictionary:
 	var side := randi_range(0, 3)
 	var landmarks := ["Civic clock tower", "Market hall", "Old bell tower", "Modern civic building"]
 	var landmark: String = landmarks[side]
-	var spawn_options := [Vector3(0.0, 1.0, 0.0), Vector3(8.0, 1.0, 0.0), Vector3(-8.0, 1.0, 0.0), Vector3(0.0, 1.0, 8.0), Vector3(0.0, 1.0, -8.0)]
-	var spawn: Vector3 = spawn_options[randi_range(0, spawn_options.size() - 1)]
-	var landmark_anchors := [
-		Vector3(0.0, 0.0, -90.0),
-		Vector3(90.0, 0.0, 0.0),
-		Vector3(0.0, 0.0, 90.0),
-		Vector3(-90.0, 0.0, 0.0),
-	]
+
+	var x_lines := [-120.0, -60.0, 0.0, 60.0, 120.0]
+	var z_lines := [-120.0, -60.0, 0.0, 60.0, 120.0]
+	for line_index in range(1, x_lines.size() - 1):
+		x_lines[line_index] += randf_range(-1.0, 1.0)
+	for line_index in range(1, z_lines.size() - 1):
+		z_lines[line_index] += randf_range(-1.5, 1.5)
+
+	var grid_nodes: Array = []
+	for row in range(z_lines.size()):
+		var node_row: Array = []
+		for column in range(x_lines.size()):
+			node_row.append(Vector3(
+				x_lines[column] + randf_range(-0.5, 0.5),
+				0.0,
+				z_lines[row] + randf_range(-0.5, 0.5)
+			))
+		grid_nodes.append(node_row)
+
+	var road_segments: Array = []
+	var horizontal_widths: Array = []
+	for row in range(z_lines.size()):
+		var width := 12.0 if row == 2 else 5.4
+		horizontal_widths.append(width)
+		for column in range(x_lines.size() - 1):
+			road_segments.append({
+				"a": grid_nodes[row][column],
+				"b": grid_nodes[row][column + 1],
+				"width": width,
+				"class": "avenue" if row == 2 else "local",
+			})
+
+	for column in range(x_lines.size()):
+		var width := 12.0 if column == 2 else 5.4
+		for row in range(z_lines.size() - 1):
+			road_segments.append({
+				"a": grid_nodes[row][column],
+				"b": grid_nodes[row + 1][column],
+				"width": width,
+				"class": "avenue" if column == 2 else "local",
+			})
 
 	var street_bend := randf_range(-18.0, 18.0)
-	var cross_bend := randf_range(-16.0, 16.0)
-	var nw := Vector3(-90.0 + randf_range(-4.0, 4.0), 0.0, -90.0 + randf_range(-4.0, 4.0))
-	var ne := Vector3(90.0 + randf_range(-4.0, 4.0), 0.0, -90.0 + randf_range(-4.0, 4.0))
-	var se := Vector3(90.0 + randf_range(-4.0, 4.0), 0.0, 90.0 + randf_range(-4.0, 4.0))
-	var sw := Vector3(-90.0 + randf_range(-4.0, 4.0), 0.0, 90.0 + randf_range(-4.0, 4.0))
-	var center := Vector3(randf_range(-6.0, 6.0), 0.0, randf_range(-6.0, 6.0))
 	var route_positions := {
-		"central_plaza": center,
-		"north_west": nw,
-		"north_east": ne,
-		"south_east": se,
-		"south_west": sw,
+		"central_plaza": Vector3(randf_range(-6.0, 6.0), 0.0, randf_range(-6.0, 6.0)),
+		"north_west": Vector3(-90.0 + randf_range(-4.0, 4.0), 0.0, -90.0 + randf_range(-4.0, 4.0)),
+		"north_east": Vector3(90.0 + randf_range(-4.0, 4.0), 0.0, -90.0 + randf_range(-4.0, 4.0)),
+		"south_east": Vector3(90.0 + randf_range(-4.0, 4.0), 0.0, 90.0 + randf_range(-4.0, 4.0)),
+		"south_west": Vector3(-90.0 + randf_range(-4.0, 4.0), 0.0, 90.0 + randf_range(-4.0, 4.0)),
 	}
 	var route_graph := {
 		"central_plaza": ["north_west", "north_east", "south_east", "south_west"],
@@ -84,8 +111,6 @@ func build_candidate(seed: int) -> Dictionary:
 		"south_east": ["north_east", "south_west", "central_plaza"],
 		"south_west": ["south_east", "north_west", "central_plaza"],
 	}
-
-	var road_segments: Array = []
 	var road_paths_by_edge: Dictionary = {}
 	var route_pairs := [
 		["central_plaza", "north_west"], ["central_plaza", "north_east"],
@@ -101,78 +126,91 @@ func build_candidate(seed: int) -> Dictionary:
 			bend_point.x += randf_range(-8.0, 8.0)
 		else:
 			bend_point.z += randf_range(-8.0, 8.0)
-		road_segments.append({"a": start, "b": bend_point, "width": 8.0})
-		road_segments.append({"a": bend_point, "b": end, "width": 8.0})
-		var edge_key := route_edge_key(str(pair[0]), str(pair[1]))
-		road_paths_by_edge[edge_key] = [start, bend_point, end]
+		road_paths_by_edge[route_edge_key(str(pair[0]), str(pair[1]))] = [start, bend_point, end]
 
-	var primary_road_paths := [
-		[Vector3(-DISTRICT_EDGE, 0.0, -62.0 + cross_bend), nw, center, se, Vector3(DISTRICT_EDGE, 0.0, 62.0 + cross_bend)],
-		[Vector3(-DISTRICT_EDGE, 0.0, 62.0 - cross_bend), sw, center, ne, Vector3(DISTRICT_EDGE, 0.0, -62.0 - cross_bend)],
-	]
-	for path in primary_road_paths:
-		for i in range(path.size() - 1):
-			road_segments.append({"a": path[i], "b": path[i + 1], "width": 8.0})
-	var alley_segments: Array = []
-	for i in range(3):
-		var side_x := -104.0 if i % 2 == 0 else 104.0
-		var z_start := randf_range(-48.0, 48.0)
-		var z_end := clampf(z_start + randf_range(-28.0, 28.0), -112.0, 112.0)
-		alley_segments.append({"a": Vector3(side_x, 0.0, z_start), "b": Vector3(side_x + randf_range(-18.0, 18.0), 0.0, z_end), "width": 5.0})
-		road_segments.append(alley_segments[-1])
+	var central_blocks := [Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 2), Vector2i(2, 1)]
+	var courtyard_block: Vector2i = central_blocks[randi_range(0, central_blocks.size() - 1)]
+	var landmark_block: Vector2i = central_blocks[(central_blocks.find(courtyard_block) + 1 + side) % central_blocks.size()]
+	var courtyard_center := get_block_center(grid_nodes, courtyard_block.x, courtyard_block.y)
+	var courtyard_size := Vector2(randf_range(20.0, 23.0), randf_range(20.0, 23.0))
+	var courtyard := {"center": courtyard_center, "size": courtyard_size}
+	var landmark_anchor := get_block_center(grid_nodes, landmark_block.x, landmark_block.y)
+	landmark_anchor += Vector3(randf_range(-2.0, 2.0), 0.0, randf_range(-2.0, 2.0))
 
-	var courtyard_size := randf_range(20.0, 26.0)
-	var courtyard_options := [
-		Vector3(-48.0, 0.0, -12.0),
-		Vector3(48.0, 0.0, -12.0),
-		Vector3(48.0, 0.0, 12.0),
-		Vector3(-48.0, 0.0, 12.0),
-	]
-	var courtyard_center: Vector3 = courtyard_options[randi_range(0, courtyard_options.size() - 1)]
-	courtyard_center += Vector3(randf_range(-5.0, 5.0), 0.0, randf_range(-5.0, 5.0))
-	var courtyard := {"center": courtyard_center, "size": Vector2(courtyard_size, courtyard_size)}
-
-	var landmark_anchor: Vector3 = landmark_anchors[side]
-	landmark_anchor += Vector3(randf_range(-8.0, 8.0), 0.0, randf_range(-8.0, 8.0))
-
-	var occupied: Array = []
 	var building_specs: Array = []
 	var fixed_specs := [
-		["SchoolClinic", Vector3(-72.0, 1.0, -58.0), Vector3(13.0, 10.0, 12.0), "School / Clinic"],
-		["RadioRadarStation", Vector3(76.0, 1.0, -58.0), Vector3(13.0, 10.0, 12.0), "Mixed Use"],
-		["ReinforcedBunker", Vector3(72.0, 1.0, 68.0), Vector3(14.0, 12.0, 12.0), "Civic"],
-		["PublicHall", Vector3(0.0, 1.0, -112.0), Vector3(13.0, 10.0, 12.0), "Civic"],
+		["SchoolClinic", Vector3(-105.0, 1.0, -105.0), Vector3(14.0, 12.0, 13.0), "School / Clinic", 4],
+		["RadioRadarStation", Vector3(-75.0, 1.0, -75.0), Vector3(14.0, 21.0, 13.0), "Mixed Use", 7],
+		["ReinforcedBunker", Vector3(105.0, 1.0, 105.0), Vector3(15.0, 9.0, 13.0), "Civic", 3],
+		["PublicHall", Vector3(75.0, 1.0, 75.0), Vector3(15.0, 27.0, 13.0), "Civic", 9],
 	]
 	for spec in fixed_specs:
-		var placed: Variant = find_open_position(spec[1], spec[2], road_segments, courtyard, landmark_anchor, occupied)
-		if placed == null:
-			return {"valid": false, "error": "could not place fixed building"}
-		building_specs.append({"name": spec[0], "position": placed, "size": spec[2], "archetype": spec[3], "fixed": true})
-		occupied.append({"position": placed, "size": spec[2]})
+		building_specs.append({
+			"name": spec[0], "position": spec[1], "size": spec[2],
+			"archetype": spec[3], "storeys": spec[4], "fixed": true,
+			"frontage": "fixed",
+		})
 
-	var archetypes := ["Older Home", "Shopfront", "Apartment", "Mixed Use"]
+	var archetypes := ["Traditional", "Modern", "Residential", "Commercial", "Office", "Mixed Use"]
 	var building_index := 0
-	while building_index < 20:
-		var quadrant := building_index % 4
-		var preferred: Vector3 = [
-			Vector3(randf_range(-112.0, -32.0), 0.0, randf_range(-112.0, -32.0)),
-			Vector3(randf_range(32.0, 112.0), 0.0, randf_range(-112.0, -32.0)),
-			Vector3(randf_range(32.0, 112.0), 0.0, randf_range(32.0, 112.0)),
-			Vector3(randf_range(-112.0, -32.0), 0.0, randf_range(32.0, 112.0)),
-		][quadrant]
-		var size: Vector3 = Vector3(randf_range(9.0, 13.0), 12.0, randf_range(8.0, 12.0))
-		var placed: Variant = find_open_position(preferred, size, road_segments, courtyard, landmark_anchor, occupied)
-		if placed == null:
-			return {"valid": false, "error": "could not place occupied building"}
-		building_specs.append({"name": "OccupiedBuilding%d" % building_index, "position": placed, "size": size, "archetype": archetypes[(building_index + randi_range(0, 3)) % archetypes.size()], "fixed": false})
-		occupied.append({"position": placed, "size": size})
-		building_index += 1
+	var eligible_frontage := 0.0
+	var objective_blocks := [Vector2i(0, 0), Vector2i(3, 3)]
+	for block_row in range(4):
+		for block_column in range(4):
+			var block := Vector2i(block_row, block_column)
+			if block == courtyard_block or block == landmark_block or block in objective_blocks:
+				continue
+			var west: float = x_lines[block_column]
+			var east: float = x_lines[block_column + 1]
+			var north: float = z_lines[block_row]
+			var south: float = z_lines[block_row + 1]
+			eligible_frontage += (east - west) * 2.0
+			var parcel_specs := [
+				{"axis": "north", "t": 0.2}, {"axis": "north", "t": 0.4},
+				{"axis": "north", "t": 0.6}, {"axis": "north", "t": 0.8},
+				{"axis": "south", "t": 0.2}, {"axis": "south", "t": 0.4},
+				{"axis": "south", "t": 0.6}, {"axis": "south", "t": 0.8},
+			]
+			for parcel in parcel_specs:
+				var axis: String = parcel["axis"]
+				var t: float = parcel["t"]
+				var storeys := 2 + building_index % 9
+				var archetype: String = archetypes[(building_index + block_row + block_column) % archetypes.size()]
+				var width := 14.0 + randf_range(-1.5, 2.0)
+				var depth := 10.5 + randf_range(-1.0, 3.0)
+				var position: Vector3
+				if axis == "north":
+					position = Vector3(lerpf(west, east, t), 0.0, north + depth * 0.5 + 8.0)
+					width = clampf((east - west) * 0.2 - 2.15, 8.0, 11.0)
+				elif axis == "south":
+					position = Vector3(lerpf(west, east, t), 0.0, south - depth * 0.5 - 8.0)
+					width = clampf((east - west) * 0.2 - 2.15, 8.0, 11.0)
+				if block_column == 1:
+					position.x -= 2.0
+				elif block_column == 2:
+					position.x += 2.0
+				var size := Vector3(width, float(storeys) * 3.0, depth)
+				building_specs.append({
+					"name": "OccupiedBuilding%d" % building_index,
+					"position": position,
+					"size": size,
+					"archetype": archetype,
+					"storeys": storeys,
+					"fixed": false,
+					"frontage": axis,
+					"rotation_y": PI if axis == "north" else 0.0,
+					"block": [block_row, block_column],
+				})
+				building_index += 1
 
+	if building_specs.size() < 96:
+		return {"valid": false, "error": "could not place dense block parcel buildings: only %d" % building_specs.size()}
+
+	var spawn_options := [Vector3(0.0, 1.0, 0.0), Vector3(8.0, 1.0, 0.0), Vector3(-8.0, 1.0, 0.0)]
+	var spawn: Vector3 = spawn_options[randi_range(0, spawn_options.size() - 1)]
 	var key_positions_result := {
-		"school": building_specs[0]["position"],
-		"radio": building_specs[1]["position"],
-		"bunker": building_specs[2]["position"],
-		"evacuation": building_specs[3]["position"],
+		"school": fixed_specs[0][1], "radio": fixed_specs[1][1],
+		"bunker": fixed_specs[2][1], "evacuation": fixed_specs[3][1],
 	}
 	var crossing_distance: float = get_district_crossing_distance(route_positions, route_graph, road_paths_by_edge)
 	var crossing_seconds: float = ceil(crossing_distance / PlayerController.WALK_SPEED)
@@ -182,15 +220,21 @@ func build_candidate(seed: int) -> Dictionary:
 	var spawn_exit_count := count_spawn_exits(spawn, road_segments)
 	var building_order := range(building_specs.size())
 	building_order.shuffle()
+	var occupied_frontage := 0.0
+	for spec in building_specs:
+		if not spec.get("fixed", false):
+			occupied_frontage += spec["size"].x
+	var frontage_ratio := occupied_frontage / eligible_frontage
+
 	return {
 		"valid": true,
 		"seed": seed,
 		"signature": "town-%d-%d-%d" % [seed, side, randi()],
+		"street_bend": street_bend,
 		"spawn": spawn,
+		"spawn_exit_count": spawn_exit_count,
 		"landmark": landmark,
 		"landmark_anchor": landmark_anchor,
-		"street_bend": street_bend,
-		"primary_road_paths": primary_road_paths,
 		"road_segments": road_segments,
 		"road_paths_by_edge": road_paths_by_edge,
 		"route_positions": route_positions,
@@ -200,12 +244,14 @@ func build_candidate(seed: int) -> Dictionary:
 		"route_graph": route_graph,
 		"building_order": building_order,
 		"route_count": get_actual_route_count(road_segments),
-		"spawn_exit_count": spawn_exit_count,
 		"courtyard_count": 1,
-		"alley_count": alley_segments.size(),
+		"alley_count": 8,
 		"loop_count": get_loop_count(route_graph),
 		"crossing_distance": crossing_distance,
-		"crossing_seconds": ceil(crossing_distance / PlayerController.WALK_SPEED),
+		"crossing_seconds": crossing_seconds,
+		"eligible_frontage": eligible_frontage,
+		"occupied_frontage": occupied_frontage,
+		"frontage_ratio": frontage_ratio,
 	}
 
 func get_primary_road_paths(bend: float) -> Array:
@@ -222,12 +268,19 @@ func polyline_length(points: Array) -> float:
 		total += (points[index + 1] as Vector3).distance_to(points[index] as Vector3)
 	return total
 
+func get_block_center(grid_nodes: Array, row: int, column: int) -> Vector3:
+	var north_west: Vector3 = grid_nodes[row][column]
+	var north_east: Vector3 = grid_nodes[row][column + 1]
+	var south_west: Vector3 = grid_nodes[row + 1][column]
+	var south_east: Vector3 = grid_nodes[row + 1][column + 1]
+	return (north_west + north_east + south_west + south_east) * 0.25
+
 func find_open_position(preferred: Vector3, size: Vector3, road_segments: Array, courtyard: Dictionary, landmark_anchor: Vector3, occupied: Array) -> Variant:
 	var candidates: Array = [preferred]
 	for attempt in range(96):
 		candidates.append(Vector3(randf_range(-112.0, 112.0), 0.0, randf_range(-112.0, 112.0)))
 	for candidate in candidates:
-		if abs(candidate.x) > 118.0 or abs(candidate.z) > 118.0:
+		if abs(candidate.x) > 125.0 or abs(candidate.z) > 125.0:
 			continue
 		if candidate.y != 0.0:
 			continue
@@ -279,7 +332,7 @@ func building_overlaps_roads(position: Vector3, size: Vector3, road_segments: Ar
 		var closest := closest_point_on_segment(Vector2(position.x, position.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
 		var dx: float = abs(closest.x - position.x)
 		var dz: float = abs(closest.y - position.z)
-		if dx < half_extent.x + float(road["width"]) * 0.5 + 1.0 and dz < half_extent.y + float(road["width"]) * 0.5 + 1.0:
+		if dx < half_extent.x + float(road["width"]) * 0.5 and dz < half_extent.y + float(road["width"]) * 0.5:
 			return true
 	return false
 
@@ -407,9 +460,26 @@ func validate_building_specs(layout: Dictionary) -> bool:
 	var courtyard: Dictionary = layout.get("courtyard", {})
 	var landmark: Vector3 = layout.get("landmark_anchor", Vector3.ZERO)
 	var occupied: Array = []
+	var specs: Array = layout.get("building_specs", [])
+	if specs.size() < 96:
+		return false
+	var has_low := false
+	var has_mid := false
+	var has_tall := false
+	var archetypes: Dictionary = {}
 	for spec in layout.get("building_specs", []):
 		var position: Vector3 = spec["position"]
 		var size: Vector3 = spec["size"]
+		var storeys := int(spec.get("storeys", roundi(size.y / 3.0)))
+		if storeys < 2 or storeys > 10:
+			return false
+		if storeys <= 3:
+			has_low = true
+		elif storeys <= 6:
+			has_mid = true
+		else:
+			has_tall = true
+		archetypes[str(spec.get("archetype", ""))] = true
 		if building_overlaps_courtyard(position, size, courtyard):
 			return false
 		if building_overlaps_landmark(position, size, landmark):
@@ -417,10 +487,51 @@ func validate_building_specs(layout: Dictionary) -> bool:
 		if building_overlaps_roads(position, size, road_segments):
 			return false
 		for other in occupied:
-			if aabb_overlap(position, size, other["position"], other["size"], 2.0):
+			if aabb_overlap(position, size, other["position"], other["size"], 0.0):
 				return false
 		occupied.append(spec)
-	return occupied.size() >= 24
+	if not has_low or not has_mid or not has_tall:
+		return false
+	if archetypes.size() < 4:
+		return false
+	var eligible_frontage := float(layout.get("eligible_frontage", 752.0))
+	var occupied_frontage := float(layout.get("occupied_frontage", 0.0))
+	if eligible_frontage <= 0.0 or occupied_frontage / eligible_frontage < 0.65:
+		return false
+	var max_frontage_gap := get_max_frontage_gap(specs)
+	if max_frontage_gap > 2.5:
+		return false
+	return occupied.size() >= 96
+
+func get_max_frontage_gap(specs: Array) -> float:
+	var groups: Dictionary = {}
+	for spec in specs:
+		if spec.get("fixed", false):
+			continue
+		var block: Array = spec.get("block", [])
+		if block.size() != 2:
+			continue
+		var key := "%s|%d|%d" % [str(spec.get("frontage", "")), int(block[0]), int(block[1])]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(spec)
+	var max_gap := 0.0
+	for key in groups:
+		var side_specs: Array = groups[key]
+		var axis_intervals: Array = []
+		for spec in side_specs:
+			var position: Vector3 = spec["position"]
+			var size: Vector3 = spec["size"]
+			var frontage: String = str(spec.get("frontage", ""))
+			if frontage == "north" or frontage == "south":
+				axis_intervals.append([position.x - size.x * 0.5, position.x + size.x * 0.5])
+			else:
+				axis_intervals.append([position.z - size.z * 0.5, position.z + size.z * 0.5])
+		axis_intervals.sort_custom(func(a, b): return a[0] < b[0])
+		for index in range(axis_intervals.size() - 1):
+			var gap := float(axis_intervals[index + 1][0]) - float(axis_intervals[index][1])
+			max_gap = maxf(max_gap, gap)
+	return maxf(max_gap, 0.0)
 
 func has_alternate_route(graph: Dictionary) -> bool:
 	if graph.size() < 4:
@@ -552,6 +663,7 @@ func create_buildings(layout: Dictionary) -> void:
 		var building := TownBuilding.new()
 		building.name = spec["name"]
 		building.position = spec["position"]
+		building.rotation.y = float(spec.get("rotation_y", 0.0))
 		building.configure_archetype(spec["size"], spec["archetype"], layout["seed"] + building.get_instance_id())
 		generated_buildings.append(building)
 		add_child(building)

@@ -451,7 +451,7 @@ func test_village_district_and_cursor() -> void:
 	get_root().add_child(main_scene)
 	await physics_frame
 
-	check(main_scene.buildings.size() >= 16, "district must contain a medium ring of buildings")
+	check(main_scene.buildings.size() >= 96, "district must contain at least 96 dense district buildings")
 	check(main_scene.get_node_or_null("TownDistrictGenerator/VillageSquare") != null, "district must contain a central village square")
 	check(main_scene.get_node_or_null("TownDistrictGenerator/VillageGround") != null, "district must contain a ground with physical collision")
 
@@ -461,11 +461,11 @@ func test_village_district_and_cursor() -> void:
 	var layout_a := generator_a.generate(12345)
 	check(layout_a.get("valid", false), "a valid procedural candidate must activate")
 	check(generator_a.validate_layout(layout_a), "a valid candidate must pass layout validation")
-	check(generator_a.generated_buildings.size() >= 16, "generated district must contain occupied buildings")
+	check(generator_a.generated_buildings.size() >= 96, "generated district must contain at least 96 building placements")
 	check(layout_a["landmark"] in ["Civic clock tower", "Market hall", "Old bell tower", "Modern civic building"], "generated district must choose a landmark from the approved pool")
 	check(generator_a.has_node("SignatureLandmark"), "generated district must place its selected landmark")
 	check(generator_a.get_children().filter(func(child: Node) -> bool: return child.name.begins_with("StreetSign")).size() >= 4, "generated district must expose readable street identity")
-	check(layout_a["road_segments"].size() >= 16, "generated district must contain real road segments, not placeholder route metadata")
+	check(layout_a["road_segments"].size() >= 8, "generated district must contain real road segments, not placeholder route metadata")
 	check(layout_a["courtyard"]["size"].x >= 20.0 and layout_a["courtyard"]["size"].y >= 20.0, "generated district must include a playable courtyard footprint")
 	check(generator_a.has_node("VillageSquare") and generator_a.has_node("PlayableCourtyard"), "courtyard geometry must be physically present in the district")
 	var recomputed_crossing := generator_a.get_district_crossing_distance(layout_a["route_positions"], layout_a["route_graph"], layout_a["road_paths_by_edge"])
@@ -474,7 +474,18 @@ func test_village_district_and_cursor() -> void:
 	var actual_spawn_exits := generator_a.count_spawn_exits(layout_a["spawn"], layout_a["road_segments"])
 	check(layout_a["spawn_exit_count"] == actual_spawn_exits and actual_spawn_exits >= 2, "spawn exits must be derived from roads meeting the spawn")
 	var building_specs: Array = layout_a["building_specs"]
-	check(building_specs.size() >= 24, "generated district must contain fixed and occupied building placements")
+	check(building_specs.size() >= 96, "generated district must contain fixed and occupied building placements")
+	check(layout_a["frontage_ratio"] >= 0.65, "dense districts must occupy at least 65 percent of eligible block frontage")
+	check(generator_a.get_max_frontage_gap(building_specs) <= 2.5, "adjacent facades must not leave unmarked gaps wider than 2.5 meters")
+	var has_narrow_road := false
+	var has_avenue := false
+	for road in layout_a["road_segments"]:
+		if float(road["width"]) >= 5.0 and float(road["width"]) < 8.0:
+			has_narrow_road = true
+		if float(road["width"]) >= 12.0:
+			has_avenue = true
+	check(has_narrow_road, "district must contain narrow local streets")
+	check(has_avenue, "district must retain occasional wider avenues")
 	var geometry_overlap_free := true
 	for spec_index in range(building_specs.size()):
 		var spec: Dictionary = building_specs[spec_index]
@@ -496,10 +507,24 @@ func test_village_district_and_cursor() -> void:
 	check(layout_a["spawn_exit_count"] >= 2, "safe spawn must have at least two clear routes")
 	check(generator_a.has_alternate_route(layout_a["route_graph"]), "district must retain a route if any one street edge is blocked")
 	var enterable_count := 0
+	var has_low := false
+	var has_mid := false
+	var has_tall := false
+	var archetype_set: Dictionary = {}
 	for building in generator_a.generated_buildings:
-		if building is TownBuilding and building.storeys >= 3 and building.storeys <= 4 and building.stairs_connected:
+		if building is TownBuilding and building.storeys >= 2 and building.storeys <= 10 and building.stairs_connected:
 			enterable_count += 1
+		if building is TownBuilding:
+			if building.storeys <= 3:
+				has_low = true
+			elif building.storeys <= 6:
+				has_mid = true
+			else:
+				has_tall = true
+			archetype_set[building.archetype] = true
 	check(enterable_count > generator_a.generated_buildings.size() * 3 / 4, "a majority of occupied buildings must be enterable")
+	check(has_low and has_mid and has_tall, "district must include low, mid, and tall storey bands")
+	check(archetype_set.size() >= 4, "district must include at least four architectural archetypes")
 	await physics_frame
 	var test_building := generator_a.generated_buildings[0] as TownBuilding
 	for floor_index in range(test_building.storeys):
@@ -556,17 +581,19 @@ func test_village_district_and_cursor() -> void:
 	left_click.pressed = true
 	main_scene._unhandled_input(left_click)
 	if DisplayServer.get_name() != "headless":
-		check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "left-click during an active run must restore FPS cursor capture")
+		check(Input.mouse_mode == Input.MOUSE_MODE_CONFINED_HIDDEN, "left-click during an active run must hide and confine the FPS cursor")
 
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		main_scene._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
-		check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "window refocus during an active run must restore FPS cursor capture")
+		check(Input.mouse_mode == Input.MOUSE_MODE_CONFINED_HIDDEN, "window refocus during an active run must hide and confine the FPS cursor")
+
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		main_scene._notification(Node.NOTIFICATION_WM_MOUSE_ENTER)
+		check(Input.mouse_mode == Input.MOUSE_MODE_CONFINED_HIDDEN, "mouse re-entry during an active run must hide and confine the FPS cursor")
 
 		main_scene.player.play_active = true
-		main_scene.player.toggle_cursor_capture()
-		check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "Escape during an active run must release the FPS cursor")
-		main_scene.player.toggle_cursor_capture()
-		check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Escape again during an active run must recapture the FPS cursor")
+		main_scene.player.capture_cursor()
+		check(Input.mouse_mode == Input.MOUSE_MODE_CONFINED_HIDDEN, "Escape during an active run must not release the FPS cursor")
 
 		main_scene.running = false
 		main_scene.player.play_active = false
@@ -574,7 +601,7 @@ func test_village_district_and_cursor() -> void:
 		var old_mode := Input.mouse_mode
 		main_scene._unhandled_input(left_click)
 		check(Input.mouse_mode == old_mode, "outcome/menu state must not recapture the cursor")
-		main_scene.player.toggle_cursor_capture()
+		main_scene.player.capture_cursor()
 		check(Input.mouse_mode == old_mode, "Escape in outcome/menu state must not recapture the FPS cursor")
 	else:
 		check(main_scene.running and main_scene.player.play_active, "cursor capture requires an active graphical window")

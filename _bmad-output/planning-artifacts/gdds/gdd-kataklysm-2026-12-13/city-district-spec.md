@@ -52,6 +52,9 @@ The generator must produce:
 
 - A winding old-town network, not a regular grid.
 - Tight streets as the dominant street character, punctuated by occasional openings and longer sightlines.
+- Use close-set block-front parcels with 5–6 m local streets and only a central cross of 12 m avenues.
+- Reserve larger openings only for short alleys, squares, courtyards, landmark clearance, and objective access.
+- Keep adjacent street facades continuous except for intentional openings no wider than 2.5 m.
 - Short alleys and playable inner courtyards. Courtyards are useful but risky pockets, not guaranteed safe routes.
 - Connected route loops and alternate ways around major blocks. A collapse may close a route, but the district should provide alternate paths through streets, alleys, courtyards, or buildings.
 - A calm-condition district crossing time of approximately 60–90 seconds on foot.
@@ -74,7 +77,10 @@ Place it as a functional part of the town near useful routes, with sightlines th
 ## Buildings and Interiors
 
 - A majority of standard occupied buildings are enterable; purely decorative structures are exceptions, not the norm.
-- Typical buildings are three to four storeys. The generated skyline varies in height and silhouette.
+- Generated buildings span 2–10 storeys: low-rise 2–3 storeys, mid-rise 4–6, and tall structures 7–10. The seeded mix keeps all three bands represented.
+- Building density must preserve close, street-aligned facades, at least 96 building placements, and at least 65% occupied frontage across eligible block sides.
+- Every valid layout is based on seeded irregular block parcels rather than independent random point placement.
+- Traditional, modern, residential, commercial, office, and mixed-use forms receive visibly distinct footprints, roofs, and facade treatments.
 - Interior layouts vary between runs within recognizable building archetypes. A shop remains legible as a shop; an apartment remains legible as an apartment. Do not randomize rooms into maze-like obstacle courses.
 - Enterable buildings provide coherent floor-to-floor circulation, including usable stairs. Entrances and exits must be visually legible from the street and within the interior.
 - Building types should support distinct street fronts and interiors, including older homes, shopfronts with upper-floor residences, apartments, civic buildings, and newer mixed-use structures.
@@ -118,7 +124,7 @@ The district is for one tornado survival experience. Other disasters, multiplaye
 4. The spawn is safe, has at least two clear route options, and is near a recognizable street-level cue.
 5. The district has tight streets, short alleys, playable risky courtyards, connected loops, and occasional longer sightlines.
 6. A single landmark is selected from the defined pool and is glimpsed from multiple useful routes.
-7. A majority of standard occupied buildings are enterable, typical buildings have three to four storeys, and interiors use recognizable archetypes with coherent stairs.
+7. A majority of standard occupied buildings are enterable, representative layouts include 2–3, 4–6, and 7–10-storey structures, and interiors use recognizable archetypes with coherent stairs.
 8. Upper floors are generally more exposed, shelter degrades over time, and no preparation mechanic is required.
 9. Wind direction changes frequently with clear warnings; street geometry and cover produce changing funnels and shelter pockets.
 10. Structural damage, collapse, debris movement, and route obstruction emerge from physics rather than timed or hand-authored closure events.

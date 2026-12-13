@@ -7,7 +7,11 @@ var stairs_connected := false
 
 func configure_archetype(size: Vector3, archetype_name: String, seed_value: int = 0) -> void:
 	archetype = archetype_name
-	storeys = 3 if absi(seed_value) % 4 == 0 else 4
+	var requested_storeys := roundi(size.y / 3.0)
+	if requested_storeys >= 2 and requested_storeys <= 10:
+		storeys = requested_storeys
+	else:
+		storeys = 2 + absi(seed_value) % 9
 	entrance_position = Vector3(0.0, 1.1, size.z * 0.5)
 	stairs_connected = false
 	configure(size, false)
@@ -67,6 +71,16 @@ func build_staged_house() -> void:
 				facade_color = Color(0.43, 0.56, 0.64)
 			"Mixed Use":
 				facade_color = Color(0.35, 0.59, 0.60)
+			"Traditional":
+				facade_color = Color(0.72, 0.50, 0.34)
+			"Modern":
+				facade_color = Color(0.34, 0.43, 0.50)
+			"Residential":
+				facade_color = Color(0.62, 0.56, 0.43)
+			"Commercial":
+				facade_color = Color(0.68, 0.29, 0.22)
+			"Office":
+				facade_color = Color(0.38, 0.52, 0.61)
 			"School / Clinic":
 				facade_color = Color(0.66, 0.62, 0.45)
 			"Civic":
@@ -86,7 +100,7 @@ func build_staged_house() -> void:
 	add_facade_details(door_width, front_z)
 	var stair_flights := 0
 	for floor_index in range(storeys):
-		for step in range(12):
+		for step in range(4):
 			var tread := MeshInstance3D.new()
 			tread.name = "Stair%dTread%d" % [floor_index, step]
 			var tread_mesh := BoxMesh.new()
@@ -112,17 +126,25 @@ func build_staged_house() -> void:
 
 	var roof := MeshInstance3D.new()
 	roof.name = "Roof"
-	var roof_mesh := BoxMesh.new()
-	roof_mesh.size = Vector3(house_size.x + 0.5, 0.28, house_size.z + 0.5)
-	roof.mesh = roof_mesh
+	var roof_size := Vector3(house_size.x + 0.5, 0.28, house_size.z + 0.5)
+	if archetype in ["Traditional", "Residential", "Older Home"]:
+		var roof_mesh := PrismMesh.new()
+		roof_mesh.size = Vector3(house_size.x + 1.2, 2.2, house_size.z + 0.8)
+		roof.mesh = roof_mesh
+		roof.position = Vector3(0.0, total_height + 1.0, 0.0)
+		roof.rotation.z = 0.0
+	else:
+		var roof_mesh := BoxMesh.new()
+		roof_mesh.size = roof_size
+		roof.mesh = roof_mesh
+		roof.position = Vector3(0.0, total_height + 0.14, 0.0)
 	var roof_mat := StandardMaterial3D.new()
-	roof_mat.albedo_color = Color(0.24, 0.21, 0.18)
+	roof_mat.albedo_color = Color(0.42, 0.18, 0.14) if archetype in ["Traditional", "Residential", "Older Home"] else Color(0.18, 0.22, 0.24)
 	roof.material_override = roof_mat
-	roof.position = Vector3(0.0, total_height + 0.14, 0.0)
 	add_child(roof)
 	var roof_collider := CollisionShape3D.new()
 	var roof_shape := BoxShape3D.new()
-	roof_shape.size = roof_mesh.size
+	roof_shape.size = roof_size
 	roof_collider.shape = roof_shape
 	roof_collider.position = roof.position
 	add_child(roof_collider)
@@ -174,6 +196,20 @@ func add_facade_details(door_width: float, front_z: float) -> void:
 		awning.material_override = awning_material
 		awning.position = Vector3(0.0, 2.45, front_z + 0.5)
 		add_child(awning)
+	if archetype in ["Traditional", "Residential", "Apartment", "Office", "Mixed Use"]:
+		for floor_index in range(1, storeys):
+			if floor_index % 2 == 0:
+				continue
+			var balcony := MeshInstance3D.new()
+			balcony.name = "Balcony%d" % floor_index
+			var balcony_mesh := BoxMesh.new()
+			balcony_mesh.size = Vector3(minf(house_size.x * 0.38, 4.0), 0.14, 1.1)
+			balcony.mesh = balcony_mesh
+			var balcony_mat := StandardMaterial3D.new()
+			balcony_mat.albedo_color = Color(0.30, 0.34, 0.36)
+			balcony.material_override = balcony_mat
+			balcony.position = Vector3(house_size.x * 0.22, floor_index * 3.0 + 0.15, front_z + 0.7)
+			add_child(balcony)
 
 func add_facade_window(
 	window_name: String,

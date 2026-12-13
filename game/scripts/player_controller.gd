@@ -46,7 +46,7 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		handle_mouse_motion(event.relative, Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+		handle_mouse_motion(event.relative, Input.mouse_mode == Input.MOUSE_MODE_CONFINED_HIDDEN)
 
 func handle_mouse_motion(relative: Vector2, mouse_captured: bool) -> void:
 	if not mouse_captured:
@@ -57,15 +57,12 @@ func handle_mouse_motion(relative: Vector2, mouse_captured: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		toggle_cursor_capture()
+		capture_cursor()
 
-func toggle_cursor_capture() -> void:
+func capture_cursor() -> void:
 	if not play_active:
 		return
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	else:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN
 
 func _physics_process(delta: float) -> void:
 	if not play_active:

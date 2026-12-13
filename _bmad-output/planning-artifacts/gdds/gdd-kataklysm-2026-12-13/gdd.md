@@ -169,8 +169,10 @@ No construction or base-building system is planned. Existing buildings serve as 
 
 - A procedurally generated, winding European town district with tight streets, short alleys, and playable risky courtyards.
 - A new street network and building arrangement each run, constrained by a consistent navigable town grammar.
+- A dense block-parcel layout with 5–6 m local streets, a central 12 m avenue cross, at least 96 placements, and at least 65% occupied block frontage.
+- A guaranteed seeded mix of 2–3, 4–6, and 7–10-storey buildings with at least four visually distinct European archetypes.
 - A single variable signature landmark per run, chosen from a defined landmark pool.
-- Most occupied buildings are enterable; typical buildings have three to four storeys and recognizable interior archetypes.
+- Most occupied buildings are enterable; layouts guarantee 2–3, 4–6, and 7–10-storey structures and recognizable European architectural interior archetypes.
 - In-world navigation uses landmarks, signs, and street identity rather than a minimap.
 
 ---
@@ -290,6 +292,6 @@ The existing [epics.md](./epics.md) predates the agreed procedural district and 
 
 ## Assumptions and Dependencies
 
-- V1 graybox target: a typical 260 m primary-road crossing at 4 m/s walking speed, supported by 24 occupied buildings; generated layouts keep the calm-condition crossing within 60–90 seconds.
+- V1 graybox target: a typical 260 m primary-road crossing at 4 m/s walking speed, supported by at least 96 occupied buildings and dense block-frontage generation; generated layouts keep the calm-condition crossing within 60–90 seconds.
 - [OPEN: Reconcile the current architecture document and implementation epics with the procedural district and physics-driven destruction direction before production planning.]
 - [ASSUMPTION: "The long-term vision is to reuse objective, shelter, evacuation, and hazard systems across later disaster scenarios, but Kataklysm is not a second-disaster or campaign build in v1."]
