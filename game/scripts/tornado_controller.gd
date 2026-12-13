@@ -24,7 +24,7 @@ var current_phase := Phase.FORMING
 var phase_name := "FORMING"
 var active := false
 var victory := false
-var moving_radius := 14.0
+var moving_radius := 205.0
 var tornado_center := Vector3.ZERO
 var player: Node3D
 var props: Array = []
@@ -40,6 +40,12 @@ func configure(name: String) -> void:
 	current_phase = Phase.FORMING
 	phase_name = "FORMING"
 	active = true
+	victory = false
+	tornado_center = Vector3.ZERO
+	if is_inside_tree():
+		global_position = tornado_center
+	else:
+		position = tornado_center
 	phase_changed.emit(phase_name)
 
 func start() -> void:

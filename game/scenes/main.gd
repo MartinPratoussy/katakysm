@@ -55,7 +55,7 @@ func setup_world() -> void:
 	ground.name = "VillageGround"
 	var ground_mesh_instance := MeshInstance3D.new()
 	var ground_mesh := PlaneMesh.new()
-	ground_mesh.size = Vector2(50.0, 50.0)
+	ground_mesh.size = Vector2(260.0, 260.0)
 	ground_mesh_instance.mesh = ground_mesh
 	var ground_mat := StandardMaterial3D.new()
 	ground_mat.albedo_color = Color(0.24, 0.34, 0.24)
@@ -63,7 +63,7 @@ func setup_world() -> void:
 	ground.add_child(ground_mesh_instance)
 	var ground_shape := CollisionShape3D.new()
 	var ground_collision_box := BoxShape3D.new()
-	ground_collision_box.size = Vector3(50.0, 0.2, 50.0)
+	ground_collision_box.size = Vector3(260.0, 0.2, 260.0)
 	ground_shape.shape = ground_collision_box
 	ground_shape.position.y = -0.1
 	ground.add_child(ground_shape)
@@ -71,7 +71,7 @@ func setup_world() -> void:
 
 	var road := MeshInstance3D.new()
 	var road_mesh := BoxMesh.new()
-	road_mesh.size = Vector3(50.0, 0.03, 8.0)
+	road_mesh.size = Vector3(260.0, 0.03, 12.0)
 	road.mesh = road_mesh
 	var road_mat := StandardMaterial3D.new()
 	road_mat.albedo_color = Color(0.18, 0.18, 0.17)
@@ -79,18 +79,44 @@ func setup_world() -> void:
 	road.position.y = 0.02
 	add_child(road)
 
+	var vertical_road := MeshInstance3D.new()
+	var vertical_road_mesh := BoxMesh.new()
+	vertical_road_mesh.size = Vector3(12.0, 0.03, 260.0)
+	vertical_road.mesh = vertical_road_mesh
+	vertical_road.material_override = road_mat
+	vertical_road.position.y = 0.021
+	add_child(vertical_road)
+
+	create_village_square()
+	create_district_roads(road_mat)
+
 	var building_positions := [
-		[Vector3(-10.0, 0.0, -8.0), Vector3(5.0, 3.5, 5.0), false],
-		[Vector3(10.0, 0.0, -8.0), Vector3(5.5, 4.0, 5.0), true],
-		[Vector3(-10.0, 0.0, 9.0), Vector3(5.0, 3.2, 5.0), false],
+		[Vector3(-72.0, 0.0, -58.0), Vector3(20.0, 7.0, 14.0), false, "SchoolClinic"],
+		[Vector3(76.0, 0.0, -58.0), Vector3(13.0, 9.0, 13.0), false, "RadioRadarStation"],
+		[Vector3(72.0, 0.0, 68.0), Vector3(16.0, 5.5, 12.0), false, "ReinforcedBunker"],
+		[Vector3(-78.0, 0.0, 64.0), Vector3(16.0, 6.0, 12.0), false, "FireStation"],
+		[Vector3(-112.0, 0.0, 0.0), Vector3(14.0, 6.0, 10.0), false, "IndustrialShed"],
+		[Vector3(112.0, 0.0, 2.0), Vector3(14.0, 5.5, 10.0), true, "GasStation"],
+		[Vector3(-76.0, 0.0, 112.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialNorthWest"],
+		[Vector3(-38.0, 0.0, 112.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialNorth"],
+		[Vector3(38.0, 0.0, 112.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialNorthEast"],
+		[Vector3(76.0, 0.0, 112.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialEast"],
+		[Vector3(-112.0, 0.0, -48.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialWest1"],
+		[Vector3(-112.0, 0.0, -82.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialWest2"],
+		[Vector3(112.0, 0.0, -48.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialEast1"],
+		[Vector3(112.0, 0.0, -82.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialEast2"],
+		[Vector3(-38.0, 0.0, -112.0), Vector3(14.0, 7.0, 12.0), false, "PublicHall"],
+		[Vector3(38.0, 0.0, -112.0), Vector3(12.0, 5.0, 10.0), false, "WaterTowerBase"],
 	]
 	for data in building_positions:
 		var building := DestructibleBuilding.new()
-		building.name = "VillageBuilding"
+		building.name = data[3]
 		building.position = data[0]
 		building.configure(data[1], data[2])
 		buildings.append(building)
 		add_child(building)
+
+	create_water_tower(Vector3(38.0, 0.0, -112.0))
 
 	for i in range(14):
 		var prop := WindProp.new()
@@ -98,7 +124,7 @@ func setup_world() -> void:
 		prop.mass = 0.8 + (i % 3) * 0.4
 		prop.linear_damp = 0.05
 		prop.angular_damp = 0.08
-		prop.position = Vector3(randf_range(-16.0, 16.0), 0.55, randf_range(-16.0, 16.0))
+		prop.position = Vector3(randf_range(-118.0, 118.0), 0.55, randf_range(-118.0, 118.0))
 		var prop_mesh_instance := MeshInstance3D.new()
 		var prop_box := BoxMesh.new()
 		prop_box.size = Vector3(0.8, 0.5, 0.8)
@@ -115,10 +141,55 @@ func setup_world() -> void:
 		props.append(prop)
 		add_child(prop)
 
+func create_village_square() -> void:
+	var square := MeshInstance3D.new()
+	square.name = "VillageSquare"
+	var square_mesh := BoxMesh.new()
+	square_mesh.size = Vector3(40.0, 0.04, 40.0)
+	square.mesh = square_mesh
+	var square_material := StandardMaterial3D.new()
+	square_material.albedo_color = Color(0.31, 0.32, 0.30)
+	square.material_override = square_material
+	square.position.y = 0.025
+	add_child(square)
+
+func create_district_roads(road_material: StandardMaterial3D) -> void:
+	for position in [Vector3(-58.0, 0.022, 0.0), Vector3(58.0, 0.022, 0.0)]:
+		var lane := MeshInstance3D.new()
+		var lane_mesh := BoxMesh.new()
+		lane_mesh.size = Vector3(8.0, 0.03, 220.0)
+		lane.mesh = lane_mesh
+		lane.material_override = road_material
+		lane.position = position
+		add_child(lane)
+
+	for position in [Vector3(0.0, 0.022, -58.0), Vector3(0.0, 0.022, 58.0)]:
+		var lane := MeshInstance3D.new()
+		var lane_mesh := BoxMesh.new()
+		lane_mesh.size = Vector3(220.0, 0.03, 8.0)
+		lane.mesh = lane_mesh
+		lane.material_override = road_material
+		lane.position = position
+		add_child(lane)
+
+func create_water_tower(base_position: Vector3) -> void:
+	var tower := MeshInstance3D.new()
+	tower.name = "WaterTower"
+	var tower_mesh := CylinderMesh.new()
+	tower_mesh.top_radius = 2.8
+	tower_mesh.bottom_radius = 2.8
+	tower_mesh.height = 11.0
+	tower.mesh = tower_mesh
+	var tower_material := StandardMaterial3D.new()
+	tower_material.albedo_color = Color(0.25, 0.31, 0.34)
+	tower.material_override = tower_material
+	tower.position = base_position + Vector3(0.0, 5.5, 0.0)
+	add_child(tower)
+
 func setup_player() -> void:
 	player = PlayerController.new()
 	player.name = "Player"
-	player.position = Vector3(0.0, 1.0, 14.0)
+	player.position = Vector3(0.0, 1.0, 100.0)
 	player.play_active = false
 	add_child(player)
 
@@ -210,7 +281,7 @@ func setup_hud() -> void:
 		button.pressed.connect(func(): start_event(preset_name))
 		center.add_child(button)
 	var help := Label.new()
-	help.text = "WASD move  |  Mouse look  |  Space jump\nShelter inside the buildings."
+	help.text = "WASD move  |  Mouse look  |  Space jump\nE interact  |  Esc release cursor\nShelter inside the buildings."
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(help)
 
@@ -225,7 +296,7 @@ func start_event(preset_name: String) -> void:
 	for interactable in get_tree().get_nodes_in_group("interactables"):
 		if is_instance_valid(interactable) and interactable.has_method("reset_interaction"):
 			interactable.reset_interaction()
-	player.reset_run(Vector3(0.0, 1.0, 14.0))
+	player.reset_run(Vector3(0.0, 1.0, 100.0))
 	running = true
 	objective_sequence.reset_sequence()
 	objective_sequence.set_run_active(true)
@@ -239,6 +310,13 @@ func setup_objectives() -> void:
 	objective_sequence = ObjectiveSequence.new()
 	objective_sequence.name = "ObjectiveSequence"
 	add_child(objective_sequence)
+
+	var school := ObjectiveResource.new()
+	school.objective_id = "reach_school"
+	school.objective_type = ObjectiveResource.ObjectiveType.REACH
+	school.title = "Reach the school/clinic"
+	school.prompt = "Cross the village and reach the marked medical building."
+	school.target_id = "school"
 
 	var bunker := ObjectiveResource.new()
 	bunker.objective_id = "reach_bunker"
@@ -261,7 +339,8 @@ func setup_objectives() -> void:
 	evac.prompt = "Move to the marked evacuation point and shelter there."
 	evac.target_id = "evacuation"
 
-	objective_sequence.configure([bunker, radio, evac])
+	objective_sequence.configure([school, radio, bunker, evac])
+	objective_sequence.register_target("school")
 	objective_sequence.register_target("bunker")
 	objective_sequence.register_target("radio")
 	objective_sequence.register_target("evacuation")
@@ -271,10 +350,11 @@ func setup_objectives() -> void:
 	objective_sequence.objective_failed_or_blocked.connect(_on_objective_blocked)
 
 func setup_objective_markers() -> void:
-	var bunker := create_objective_marker("BunkerMarker", "bunker", "REINFORCED BUNKER", Vector3(-10.0, 1.0, 9.0), true)
-	var radio := create_objective_marker("RadioMarker", "radio", "EMERGENCY RADIO", Vector3(10.0, 1.0, -8.0), false)
-	var evacuation := create_objective_marker("EvacuationMarker", "evacuation", "EVACUATION LANE", Vector3(0.0, 1.0, -18.0), true)
-	objective_interactables = [bunker, radio, evacuation]
+	var school := create_objective_marker("SchoolMarker", "school", "SCHOOL / CLINIC", Vector3(-72.0, 1.0, -58.0), true)
+	var radio := create_objective_marker("RadioMarker", "radio", "EMERGENCY RADIO", Vector3(76.0, 1.0, -58.0), false)
+	var bunker := create_objective_marker("BunkerMarker", "bunker", "REINFORCED BUNKER", Vector3(72.0, 1.0, 68.0), true)
+	var evacuation := create_objective_marker("EvacuationMarker", "evacuation", "EVACUATION ASSEMBLY", Vector3(0.0, 1.0, -112.0), true)
+	objective_interactables = [school, radio, bunker, evacuation]
 	for marker in objective_interactables:
 		marker.interaction_completed.connect(_on_marker_completed)
 
@@ -323,6 +403,11 @@ func _process(delta: float) -> void:
 		show_start_again()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mouse_event := event as InputEventMouseButton
+		if running and mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_LEFT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
 	if not running or not event is InputEventKey:
 		return
 	var key_event := event as InputEventKey
@@ -334,6 +419,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if marker.target_id == "radio" and marker.bodies_in_range.has(player.get_instance_id()):
 			marker.interact()
 			return
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and running:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _physics_process(delta: float) -> void:
 	if not running:
@@ -352,6 +441,16 @@ func _on_phase_changed(phase: String) -> void:
 
 func _on_objective_started(objective_id: String, title: String, prompt: String) -> void:
 	objective_label.text = "Objective: %s\n%s" % [title, prompt]
+	var active := objective_sequence.get_active_objective()
+	if active == null:
+		return
+	for marker in objective_interactables:
+		if not is_instance_valid(marker):
+			continue
+		marker.interaction_enabled = marker.target_id == active.target_id
+		if marker.interaction_enabled and marker.reaches_on_entry:
+			if marker.bodies_in_range.has(player.get_instance_id()):
+				marker.complete()
 
 func _on_objective_completed(objective_id: String) -> void:
 	objective_label.text = "Objective complete: %s" % objective_id
@@ -406,3 +505,4 @@ func _on_defeated() -> void:
 func show_start_again() -> void:
 	start_panel.visible = true
 	outcome_label.text = ""
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

@@ -29,6 +29,7 @@ func _run_tests() -> void:
 	test_player_wind_shelter()
 	test_objective_foundation()
 	test_village_objectives()
+	test_village_district_and_cursor()
 
 	if failures.is_empty():
 		print("SMOKE PASS: %d checks passed" % checks)
@@ -114,6 +115,11 @@ func test_durations_and_presets() -> void:
 	tornado.configure("Unknown")
 	check(tornado.preset_name == "Normal", "unknown preset must fall back to Normal")
 	check(tornado.duration == 90.0, "unknown preset fallback duration must be 90 seconds")
+	tornado.victory = true
+	tornado.tornado_center = Vector3(30.0, 0.0, 20.0)
+	tornado.configure("Easy")
+	check(not tornado.victory, "new event must reset victory state")
+	check(tornado.tornado_center == Vector3.ZERO, "new event must reset tornado center")
 	tornado.free()
 
 func test_phase_transitions() -> void:
@@ -310,16 +316,80 @@ func test_village_objectives() -> void:
 	await physics_frame
 
 	var sequence: ObjectiveSequence = main_scene.objective_sequence
-	check(sequence.objectives.size() == 3, "village run must contain three visible objectives")
+	check(sequence.objectives.size() == 4, "village run must contain four visible objectives")
+	check(sequence.registered_targets.has("school"), "school/clinic objective target must be registered")
 	check(sequence.registered_targets.has("bunker"), "bunker objective target must be registered")
 	check(sequence.registered_targets.has("radio"), "radio objective target must be registered")
 	check(sequence.registered_targets.has("evacuation"), "evacuation objective target must be registered")
 
 	var radio_markers: Array = main_scene.get_tree().get_nodes_in_group("interactables")
 	var radio_found := false
+	var bunker_found := false
 	for marker in radio_markers:
 		if is_instance_valid(marker) and marker.target_id == "radio":
 			radio_found = true
-			break
+		if is_instance_valid(marker) and marker.target_id == "bunker":
+			bunker_found = true
 	check(radio_found, "village must contain a physical emergency radio marker")
+	check(bunker_found, "village must contain a physical reinforced bunker marker")
+
+	main_scene.running = true
+	sequence.set_run_active(true)
+	sequence.start()
+	for marker in radio_markers:
+		if is_instance_valid(marker) and marker.target_id == "bunker":
+			check(not marker.interaction_enabled, "out-of-order bunker entry must be disabled")
+			marker.complete()
+			check(not marker.completed, "out-of-order bunker completion must remain incomplete")
+	main_scene.free()
+
+func test_village_district_and_cursor() -> void:
+	var main_scene: Node3D = MainScene.new()
+	get_root().add_child(main_scene)
+	await physics_frame
+
+	check(main_scene.buildings.size() >= 16, "district must contain a medium ring of buildings")
+	check(main_scene.has_node("VillageSquare"), "district must contain a central village square")
+	check(main_scene.has_node("VillageGround"), "district must contain a ground with physical collision")
+
+	main_scene.running = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var left_click := InputEventMouseButton.new()
+	left_click.button_index = MOUSE_BUTTON_LEFT
+	left_click.pressed = true
+	main_scene._unhandled_input(left_click)
+	check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "left-click during an active run must restore FPS cursor capture")
+
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	main_scene._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "window refocus during an active run must restore FPS cursor capture")
+
+	main_scene.player.play_active = true
+	main_scene.player.toggle_cursor_capture()
+	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "Escape during an active run must release the FPS cursor")
+	main_scene.player.toggle_cursor_capture()
+	check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Escape again during an active run must recapture the FPS cursor")
+
+	main_scene.running = false
+	main_scene.player.play_active = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var old_mode := Input.mouse_mode
+	main_scene._unhandled_input(left_click)
+	check(Input.mouse_mode == old_mode, "outcome/menu state must not recapture the cursor")
+	main_scene.player.toggle_cursor_capture()
+	check(Input.mouse_mode == old_mode, "Escape in outcome/menu state must not recapture the FPS cursor")
+
+	var tornado: TornadoController = TornadoController.new()
+	tornado.configure("Hard")
+	tornado.tornado_center = Vector3.ZERO
+	tornado.elapsed = tornado.duration * 0.82
+	var district_covered := false
+	for step in range(720):
+		var angle := step * TAU / 720.0
+		tornado.tornado_center = Vector3(cos(angle) * 112.75, 0.0, sin(angle) * 112.75)
+		if tornado.get_wind_at(Vector3(0.0, 0.0, -112.0)).length() > 0.0:
+			district_covered = true
+			break
+	check(district_covered, "tornado orbit must reach the southern evacuation objective")
+	tornado.free()
 	main_scene.free()
