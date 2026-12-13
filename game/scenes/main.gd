@@ -4,6 +4,8 @@ const PlayerController := preload("res://scripts/player_controller.gd")
 const TornadoController := preload("res://scripts/tornado_controller.gd")
 const DestructibleBuilding := preload("res://scripts/destructible_building.gd")
 const WindProp := preload("res://scripts/wind_prop.gd")
+const ObjectiveResource := preload("res://scripts/objective_resource.gd")
+const ObjectiveSequence := preload("res://scripts/objective_sequence.gd")
 
 var player: CharacterBody3D
 var tornado: Node3D
@@ -17,6 +19,7 @@ var outcome_label: Label
 var start_panel: Control
 var current_preset := "Normal"
 var running := false
+var objective_sequence: Node
 
 func _ready() -> void:
 	setup_environment()
@@ -24,6 +27,7 @@ func _ready() -> void:
 	setup_player()
 	setup_tornado()
 	setup_hud()
+	setup_objectives()
 
 func setup_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -201,11 +205,24 @@ func start_event(preset_name: String) -> void:
 		building.reset_building()
 	for prop in props:
 		prop.reset_prop()
+	for interactable in get_tree().get_nodes_in_group("interactables"):
+		if is_instance_valid(interactable) and interactable.has_method("reset_interaction"):
+			interactable.reset_interaction()
 	player.reset_run(Vector3(0.0, 1.0, 14.0))
 	running = true
+	objective_sequence.reset_sequence()
+	objective_sequence.set_run_active(true)
+	if objective_sequence.objectives.size() > 0:
+		objective_sequence.start()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	tornado.configure(preset_name)
 	_on_phase_changed("FORMING")
+
+func setup_objectives() -> void:
+	objective_sequence = ObjectiveSequence.new()
+	objective_sequence.name = "ObjectiveSequence"
+	add_child(objective_sequence)
+	objective_sequence.configure([])
 
 func _process(delta: float) -> void:
 	if running:
@@ -237,12 +254,16 @@ func _on_event_won() -> void:
 	if not running:
 		return
 	running = false
+	objective_sequence.set_run_active(false)
 	player.play_active = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	outcome_label.text = "SURVIVED\nPress Esc for difficulty menu"
 
 func _on_defeated() -> void:
+	if not running:
+		return
 	running = false
+	objective_sequence.set_run_active(false)
 	tornado.stop()
 	player.play_active = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

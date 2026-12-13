@@ -3,6 +3,9 @@ extends SceneTree
 const PlayerController := preload("res://scripts/player_controller.gd")
 const TornadoController := preload("res://scripts/tornado_controller.gd")
 const DestructibleBuilding := preload("res://scripts/destructible_building.gd")
+const ObjectiveResource := preload("res://scripts/objective_resource.gd")
+const ObjectiveSequence := preload("res://scripts/objective_sequence.gd")
+const Interactable := preload("res://scripts/interactable.gd")
 
 var failures: Array[String] = []
 var checks := 0
@@ -23,6 +26,7 @@ func _run_tests() -> void:
 	test_tornado_wind_physics()
 	test_wind_difficulty_scaling()
 	test_player_wind_shelter()
+	test_objective_foundation()
 
 	if failures.is_empty():
 		print("SMOKE PASS: %d checks passed" % checks)
@@ -236,3 +240,64 @@ func test_player_wind_shelter() -> void:
 	check(exposed.velocity.y > sheltered.velocity.y, "exposed player must retain stronger lift than sheltered player")
 	exposed.free()
 	sheltered.free()
+
+func test_objective_foundation() -> void:
+	var first := ObjectiveResource.new()
+	first.objective_id = "reach_shelter"
+	first.objective_type = ObjectiveResource.ObjectiveType.REACH
+	first.title = "Reach shelter"
+	first.prompt = "Move to the reinforced shelter"
+	first.target_id = "bunker"
+
+	var second := ObjectiveResource.new()
+	second.objective_id = "activate_radio"
+	second.objective_type = ObjectiveResource.ObjectiveType.INTERACT
+	second.title = "Activate radio"
+	second.prompt = "Use the emergency radio"
+	second.target_id = "radio"
+
+	var sequence: ObjectiveSequence = ObjectiveSequence.new()
+	get_root().add_child(sequence)
+	sequence.configure([first, second])
+	sequence.register_target("bunker")
+	sequence.register_target("radio")
+	sequence.set_run_active(true)
+	sequence.start()
+	check(sequence.get_active_objective().objective_id == "reach_shelter", "sequence must activate its first objective")
+	var active_before_repeat := sequence.active_index
+	sequence.start()
+	check(sequence.active_index == active_before_repeat, "repeated start must not restart or duplicate the active objective")
+
+	sequence.complete_objective("radio")
+	check(sequence.get_active_objective().objective_id == "reach_shelter", "unknown objective completion must not advance the sequence")
+	sequence.complete_objective("bunker")
+	check(sequence.get_active_objective().objective_id == "activate_radio", "matching completion must advance to the next objective")
+	sequence.complete_objective("radio")
+	check(sequence.state == ObjectiveSequence.State.COMPLETED, "final matching completion must finish the sequence")
+
+	sequence.reset_sequence()
+	check(sequence.state == ObjectiveSequence.State.INACTIVE, "reset must clear active objective state")
+	sequence.set_run_active(false)
+	sequence.complete_objective("bunker")
+	check(sequence.state == ObjectiveSequence.State.INACTIVE, "objective completion must be ignored after run end")
+
+	var invalid_sequence: ObjectiveSequence = ObjectiveSequence.new()
+	get_root().add_child(invalid_sequence)
+	invalid_sequence.configure([first])
+	invalid_sequence.set_run_active(true)
+	invalid_sequence.start()
+	check(invalid_sequence.state == ObjectiveSequence.State.BLOCKED, "missing required target must block the objective")
+	invalid_sequence.set_run_active(false)
+	invalid_sequence.free()
+
+	var interactable: Interactable = Interactable.new()
+	get_root().add_child(interactable)
+	interactable.target_id = "radio"
+	interactable.complete()
+	check(interactable.completed, "interactable must record completion")
+	interactable.complete()
+	check(interactable.completed, "duplicate interactable completion must remain idempotent")
+	interactable.reset_interaction()
+	check(not interactable.completed, "new run must reset interactable completion")
+	interactable.free()
+	sequence.free()
