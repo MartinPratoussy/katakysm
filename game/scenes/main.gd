@@ -6,6 +6,7 @@ const DestructibleBuilding := preload("res://scripts/destructible_building.gd")
 const WindProp := preload("res://scripts/wind_prop.gd")
 const ObjectiveResource := preload("res://scripts/objective_resource.gd")
 const ObjectiveSequence := preload("res://scripts/objective_sequence.gd")
+const Interactable := preload("res://scripts/interactable.gd")
 
 var player: CharacterBody3D
 var tornado: Node3D
@@ -17,9 +18,12 @@ var phase_label: Label
 var time_label: Label
 var outcome_label: Label
 var start_panel: Control
+var objective_label: Label
+var interaction_label: Label
 var current_preset := "Normal"
 var running := false
-var objective_sequence: Node
+var objective_sequence: ObjectiveSequence
+var objective_interactables: Array[Interactable] = []
 
 func _ready() -> void:
 	setup_environment()
@@ -28,6 +32,7 @@ func _ready() -> void:
 	setup_tornado()
 	setup_hud()
 	setup_objectives()
+	setup_objective_markers()
 
 func setup_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -166,6 +171,18 @@ func setup_hud() -> void:
 	time_label = Label.new()
 	time_label.text = "Time: --"
 	hud_box.add_child(time_label)
+	objective_label = Label.new()
+	objective_label.text = "Objective: Event not started"
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hud_box.add_child(objective_label)
+
+	interaction_label = Label.new()
+	interaction_label.text = ""
+	interaction_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	interaction_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	interaction_label.position = Vector2(-240.0, -110.0)
+	interaction_label.size = Vector2(480.0, 32.0)
+	hud.add_child(interaction_label)
 
 	outcome_label = Label.new()
 	outcome_label.add_theme_font_size_override("font_size", 32)
@@ -222,15 +239,101 @@ func setup_objectives() -> void:
 	objective_sequence = ObjectiveSequence.new()
 	objective_sequence.name = "ObjectiveSequence"
 	add_child(objective_sequence)
-	objective_sequence.configure([])
+
+	var bunker := ObjectiveResource.new()
+	bunker.objective_id = "reach_bunker"
+	bunker.objective_type = ObjectiveResource.ObjectiveType.REACH
+	bunker.title = "Reach the reinforced bunker"
+	bunker.prompt = "Enter the marked bunker before the storm intensifies."
+	bunker.target_id = "bunker"
+
+	var radio := ObjectiveResource.new()
+	radio.objective_id = "activate_radio"
+	radio.objective_type = ObjectiveResource.ObjectiveType.INTERACT
+	radio.title = "Activate the emergency radio"
+	radio.prompt = "Move close to the radio and press E."
+	radio.target_id = "radio"
+
+	var evac := ObjectiveResource.new()
+	evac.objective_id = "reach_evacuation"
+	evac.objective_type = ObjectiveResource.ObjectiveType.REACH
+	evac.title = "Reach the evacuation lane"
+	evac.prompt = "Move to the marked evacuation point and shelter there."
+	evac.target_id = "evacuation"
+
+	objective_sequence.configure([bunker, radio, evac])
+	objective_sequence.register_target("bunker")
+	objective_sequence.register_target("radio")
+	objective_sequence.register_target("evacuation")
+	objective_sequence.objective_started.connect(_on_objective_started)
+	objective_sequence.objective_completed.connect(_on_objective_completed)
+	objective_sequence.objective_sequence_completed.connect(_on_objectives_completed)
+	objective_sequence.objective_failed_or_blocked.connect(_on_objective_blocked)
+
+func setup_objective_markers() -> void:
+	var bunker := create_objective_marker("BunkerMarker", "bunker", "REINFORCED BUNKER", Vector3(-10.0, 1.0, 9.0), true)
+	var radio := create_objective_marker("RadioMarker", "radio", "EMERGENCY RADIO", Vector3(10.0, 1.0, -8.0), false)
+	var evacuation := create_objective_marker("EvacuationMarker", "evacuation", "EVACUATION LANE", Vector3(0.0, 1.0, -18.0), true)
+	objective_interactables = [bunker, radio, evacuation]
+	for marker in objective_interactables:
+		marker.interaction_completed.connect(_on_marker_completed)
+
+func create_objective_marker(marker_name: String, target_id: String, label_text: String, marker_position: Vector3, reaches_on_entry: bool) -> Interactable:
+	var marker := Interactable.new()
+	marker.name = marker_name
+	marker.target_id = target_id
+	marker.reaches_on_entry = reaches_on_entry
+	marker.position = marker_position
+
+	var mesh_instance := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.8
+	cylinder.bottom_radius = 0.8
+	cylinder.height = 1.6
+	mesh_instance.mesh = cylinder
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.15, 0.75, 0.95)
+	material.emission_enabled = true
+	material.emission = Color(0.05, 0.35, 0.55)
+	marker.add_child(mesh_instance)
+
+	var collider := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 2.2
+	collider.shape = sphere
+	marker.add_child(collider)
+
+	var label := Label3D.new()
+	label.text = label_text
+	label.position = Vector3(0.0, 1.8, 0.0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color(0.8, 1.0, 1.0)
+	marker.add_child(label)
+
+	add_child(marker)
+	return marker
 
 func _process(delta: float) -> void:
 	if running:
 		_on_health_changed(player.health)
 		time_label.text = "Time: %.1f / %.0f" % [tornado.elapsed, tornado.duration]
 		phase_label.text = "Phase: %s  |  Wind: %.2fx" % [tornado.phase_name, tornado.wind_multiplier]
+		update_interaction_prompt()
 	if Input.is_action_just_pressed("ui_cancel") and outcome_label.text != "":
 		show_start_again()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not running or not event is InputEventKey:
+		return
+	var key_event := event as InputEventKey
+	if not key_event.pressed or not key_event.physical_keycode == KEY_E:
+		return
+	for marker in objective_interactables:
+		if not is_instance_valid(marker) or marker.completed or marker.target_id == "":
+			continue
+		if marker.target_id == "radio" and marker.bodies_in_range.has(player.get_instance_id()):
+			marker.interact()
+			return
 
 func _physics_process(delta: float) -> void:
 	if not running:
@@ -246,6 +349,37 @@ func _physics_process(delta: float) -> void:
 
 func _on_phase_changed(phase: String) -> void:
 	phase_label.text = "Phase: %s  |  Wind: %.2fx" % [phase, tornado.wind_multiplier]
+
+func _on_objective_started(objective_id: String, title: String, prompt: String) -> void:
+	objective_label.text = "Objective: %s\n%s" % [title, prompt]
+
+func _on_objective_completed(objective_id: String) -> void:
+	objective_label.text = "Objective complete: %s" % objective_id
+
+func _on_objectives_completed() -> void:
+	objective_label.text = "Objectives complete — survive until the tornado dissipates."
+
+func _on_objective_blocked(objective_id: String, reason: String) -> void:
+	objective_label.text = "Objective blocked: %s" % reason
+
+func _on_marker_completed(target_id: String) -> void:
+	objective_sequence.complete_objective(target_id)
+
+func update_interaction_prompt() -> void:
+	var active := objective_sequence.get_active_objective()
+	if active == null:
+		interaction_label.text = ""
+		return
+	for marker in objective_interactables:
+		if not is_instance_valid(marker) or marker.completed or marker.target_id != active.target_id:
+			continue
+		if marker.target_id == "radio" and marker.bodies_in_range.has(player.get_instance_id()):
+			interaction_label.text = "Press E to activate the emergency radio"
+			return
+		if marker.target_id != "radio":
+			interaction_label.text = "Move to the marked objective"
+			return
+	interaction_label.text = ""
 
 func _on_health_changed(value: float) -> void:
 	health_label.text = "Health: %d" % int(round(value))

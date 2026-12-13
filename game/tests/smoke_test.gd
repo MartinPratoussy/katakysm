@@ -6,6 +6,7 @@ const DestructibleBuilding := preload("res://scripts/destructible_building.gd")
 const ObjectiveResource := preload("res://scripts/objective_resource.gd")
 const ObjectiveSequence := preload("res://scripts/objective_sequence.gd")
 const Interactable := preload("res://scripts/interactable.gd")
+const MainScene := preload("res://scenes/main.gd")
 
 var failures: Array[String] = []
 var checks := 0
@@ -27,6 +28,7 @@ func _run_tests() -> void:
 	test_wind_difficulty_scaling()
 	test_player_wind_shelter()
 	test_objective_foundation()
+	test_village_objectives()
 
 	if failures.is_empty():
 		print("SMOKE PASS: %d checks passed" % checks)
@@ -301,3 +303,23 @@ func test_objective_foundation() -> void:
 	check(not interactable.completed, "new run must reset interactable completion")
 	interactable.free()
 	sequence.free()
+
+func test_village_objectives() -> void:
+	var main_scene: Node3D = MainScene.new()
+	get_root().add_child(main_scene)
+	await physics_frame
+
+	var sequence: ObjectiveSequence = main_scene.objective_sequence
+	check(sequence.objectives.size() == 3, "village run must contain three visible objectives")
+	check(sequence.registered_targets.has("bunker"), "bunker objective target must be registered")
+	check(sequence.registered_targets.has("radio"), "radio objective target must be registered")
+	check(sequence.registered_targets.has("evacuation"), "evacuation objective target must be registered")
+
+	var radio_markers: Array = main_scene.get_tree().get_nodes_in_group("interactables")
+	var radio_found := false
+	for marker in radio_markers:
+		if is_instance_valid(marker) and marker.target_id == "radio":
+			radio_found = true
+			break
+	check(radio_found, "village must contain a physical emergency radio marker")
+	main_scene.free()
