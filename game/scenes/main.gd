@@ -2,11 +2,10 @@ extends Node3D
 
 const PlayerController := preload("res://scripts/player_controller.gd")
 const TornadoController := preload("res://scripts/tornado_controller.gd")
-const DestructibleBuilding := preload("res://scripts/destructible_building.gd")
-const WindProp := preload("res://scripts/wind_prop.gd")
 const ObjectiveResource := preload("res://scripts/objective_resource.gd")
 const ObjectiveSequence := preload("res://scripts/objective_sequence.gd")
 const Interactable := preload("res://scripts/interactable.gd")
+const TownDistrictGenerator := preload("res://scripts/town_district_generator.gd")
 
 var player: CharacterBody3D
 var tornado: Node3D
@@ -16,6 +15,7 @@ var hud: Control
 var health_label: Label
 var phase_label: Label
 var time_label: Label
+var wind_warning_label: Label
 var outcome_label: Label
 var start_panel: Control
 var objective_label: Label
@@ -24,6 +24,9 @@ var current_preset := "Normal"
 var running := false
 var objective_sequence: ObjectiveSequence
 var objective_interactables: Array[Interactable] = []
+var district_generator: TownDistrictGenerator
+var district_layout: Dictionary = {}
+var wind_notice_remaining := 0.0
 
 func _ready() -> void:
 	setup_environment()
@@ -51,145 +54,20 @@ func setup_environment() -> void:
 	add_child(sun)
 
 func setup_world() -> void:
-	var ground := StaticBody3D.new()
-	ground.name = "VillageGround"
-	var ground_mesh_instance := MeshInstance3D.new()
-	var ground_mesh := PlaneMesh.new()
-	ground_mesh.size = Vector2(260.0, 260.0)
-	ground_mesh_instance.mesh = ground_mesh
-	var ground_mat := StandardMaterial3D.new()
-	ground_mat.albedo_color = Color(0.24, 0.34, 0.24)
-	ground_mesh_instance.material_override = ground_mat
-	ground.add_child(ground_mesh_instance)
-	var ground_shape := CollisionShape3D.new()
-	var ground_collision_box := BoxShape3D.new()
-	ground_collision_box.size = Vector3(260.0, 0.2, 260.0)
-	ground_shape.shape = ground_collision_box
-	ground_shape.position.y = -0.1
-	ground.add_child(ground_shape)
-	add_child(ground)
-
-	var road := MeshInstance3D.new()
-	var road_mesh := BoxMesh.new()
-	road_mesh.size = Vector3(260.0, 0.03, 12.0)
-	road.mesh = road_mesh
-	var road_mat := StandardMaterial3D.new()
-	road_mat.albedo_color = Color(0.18, 0.18, 0.17)
-	road.material_override = road_mat
-	road.position.y = 0.02
-	add_child(road)
-
-	var vertical_road := MeshInstance3D.new()
-	var vertical_road_mesh := BoxMesh.new()
-	vertical_road_mesh.size = Vector3(12.0, 0.03, 260.0)
-	vertical_road.mesh = vertical_road_mesh
-	vertical_road.material_override = road_mat
-	vertical_road.position.y = 0.021
-	add_child(vertical_road)
-
-	create_village_square()
-	create_district_roads(road_mat)
-
-	var building_positions := [
-		[Vector3(-72.0, 0.0, -58.0), Vector3(20.0, 7.0, 14.0), false, "SchoolClinic"],
-		[Vector3(76.0, 0.0, -58.0), Vector3(13.0, 9.0, 13.0), false, "RadioRadarStation"],
-		[Vector3(72.0, 0.0, 68.0), Vector3(16.0, 5.5, 12.0), false, "ReinforcedBunker"],
-		[Vector3(-78.0, 0.0, 64.0), Vector3(16.0, 6.0, 12.0), false, "FireStation"],
-		[Vector3(-112.0, 0.0, 0.0), Vector3(14.0, 6.0, 10.0), false, "IndustrialShed"],
-		[Vector3(112.0, 0.0, 2.0), Vector3(14.0, 5.5, 10.0), true, "GasStation"],
-		[Vector3(-76.0, 0.0, 112.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialNorthWest"],
-		[Vector3(-38.0, 0.0, 112.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialNorth"],
-		[Vector3(38.0, 0.0, 112.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialNorthEast"],
-		[Vector3(76.0, 0.0, 112.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialEast"],
-		[Vector3(-112.0, 0.0, -48.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialWest1"],
-		[Vector3(-112.0, 0.0, -82.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialWest2"],
-		[Vector3(112.0, 0.0, -48.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialEast1"],
-		[Vector3(112.0, 0.0, -82.0), Vector3(12.0, 5.0, 10.0), false, "ResidentialEast2"],
-		[Vector3(-38.0, 0.0, -112.0), Vector3(14.0, 7.0, 12.0), false, "PublicHall"],
-		[Vector3(38.0, 0.0, -112.0), Vector3(12.0, 5.0, 10.0), false, "WaterTowerBase"],
-	]
-	for data in building_positions:
-		var building := DestructibleBuilding.new()
-		building.name = data[3]
-		building.position = data[0]
-		building.configure(data[1], data[2])
-		buildings.append(building)
-		add_child(building)
-
-	create_water_tower(Vector3(38.0, 0.0, -112.0))
-
-	for i in range(14):
-		var prop := WindProp.new()
-		prop.name = "LooseProp%d" % i
-		prop.mass = 0.8 + (i % 3) * 0.4
-		prop.linear_damp = 0.05
-		prop.angular_damp = 0.08
-		prop.position = Vector3(randf_range(-118.0, 118.0), 0.55, randf_range(-118.0, 118.0))
-		var prop_mesh_instance := MeshInstance3D.new()
-		var prop_box := BoxMesh.new()
-		prop_box.size = Vector3(0.8, 0.5, 0.8)
-		prop_mesh_instance.mesh = prop_box
-		var prop_mat := StandardMaterial3D.new()
-		prop_mat.albedo_color = Color(0.55, 0.28, 0.12) if i % 2 == 0 else Color(0.22, 0.48, 0.65)
-		prop_mesh_instance.material_override = prop_mat
-		prop.add_child(prop_mesh_instance)
-		var prop_collider := CollisionShape3D.new()
-		var prop_shape := BoxShape3D.new()
-		prop_shape.size = prop_box.size
-		prop_collider.shape = prop_shape
-		prop.add_child(prop_collider)
-		props.append(prop)
-		add_child(prop)
-
-func create_village_square() -> void:
-	var square := MeshInstance3D.new()
-	square.name = "VillageSquare"
-	var square_mesh := BoxMesh.new()
-	square_mesh.size = Vector3(40.0, 0.04, 40.0)
-	square.mesh = square_mesh
-	var square_material := StandardMaterial3D.new()
-	square_material.albedo_color = Color(0.31, 0.32, 0.30)
-	square.material_override = square_material
-	square.position.y = 0.025
-	add_child(square)
-
-func create_district_roads(road_material: StandardMaterial3D) -> void:
-	for position in [Vector3(-58.0, 0.022, 0.0), Vector3(58.0, 0.022, 0.0)]:
-		var lane := MeshInstance3D.new()
-		var lane_mesh := BoxMesh.new()
-		lane_mesh.size = Vector3(8.0, 0.03, 220.0)
-		lane.mesh = lane_mesh
-		lane.material_override = road_material
-		lane.position = position
-		add_child(lane)
-
-	for position in [Vector3(0.0, 0.022, -58.0), Vector3(0.0, 0.022, 58.0)]:
-		var lane := MeshInstance3D.new()
-		var lane_mesh := BoxMesh.new()
-		lane_mesh.size = Vector3(220.0, 0.03, 8.0)
-		lane.mesh = lane_mesh
-		lane.material_override = road_material
-		lane.position = position
-		add_child(lane)
-
-func create_water_tower(base_position: Vector3) -> void:
-	var tower := MeshInstance3D.new()
-	tower.name = "WaterTower"
-	var tower_mesh := CylinderMesh.new()
-	tower_mesh.top_radius = 2.8
-	tower_mesh.bottom_radius = 2.8
-	tower_mesh.height = 11.0
-	tower.mesh = tower_mesh
-	var tower_material := StandardMaterial3D.new()
-	tower_material.albedo_color = Color(0.25, 0.31, 0.34)
-	tower.material_override = tower_material
-	tower.position = base_position + Vector3(0.0, 5.5, 0.0)
-	add_child(tower)
+	district_generator = TownDistrictGenerator.new()
+	district_generator.name = "TownDistrictGenerator"
+	add_child(district_generator)
+	district_layout = district_generator.generate()
+	if not district_layout.get("valid", false):
+		push_error("Cannot activate an invalid procedural district")
+		return
+	buildings = district_generator.generated_buildings
+	props = district_generator.generated_props
 
 func setup_player() -> void:
 	player = PlayerController.new()
 	player.name = "Player"
-	player.position = Vector3(0.0, 1.0, 100.0)
+	player.position = district_generator.spawn_position
 	player.play_active = false
 	add_child(player)
 
@@ -218,6 +96,8 @@ func setup_tornado() -> void:
 
 	tornado.event_won.connect(_on_event_won)
 	tornado.phase_changed.connect(_on_phase_changed)
+	tornado.wind_shift_warning.connect(_on_wind_shift_warning)
+	tornado.wind_shifted.connect(_on_wind_shifted)
 	player.health_changed.connect(_on_health_changed)
 	player.defeated.connect(_on_defeated)
 
@@ -242,6 +122,11 @@ func setup_hud() -> void:
 	time_label = Label.new()
 	time_label.text = "Time: --"
 	hud_box.add_child(time_label)
+	wind_warning_label = Label.new()
+	wind_warning_label.text = ""
+	wind_warning_label.add_theme_font_size_override("font_size", 20)
+	wind_warning_label.modulate = Color(1.0, 0.72, 0.18)
+	hud_box.add_child(wind_warning_label)
 	objective_label = Label.new()
 	objective_label.text = "Objective: Event not started"
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -289,6 +174,21 @@ func start_event(preset_name: String) -> void:
 	current_preset = preset_name
 	start_panel.visible = false
 	outcome_label.text = ""
+	wind_warning_label.text = ""
+	wind_notice_remaining = 0.0
+	district_layout = district_generator.generate()
+	if not district_layout.get("valid", false):
+		start_panel.visible = true
+		outcome_label.text = "DISTRICT GENERATION FAILED"
+		running = false
+		player.play_active = false
+		tornado.stop()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
+	buildings = district_generator.generated_buildings
+	props = district_generator.generated_props
+	tornado.buildings = buildings
+	tornado.props = props
 	for building in buildings:
 		building.reset_building()
 	for prop in props:
@@ -296,7 +196,11 @@ func start_event(preset_name: String) -> void:
 	for interactable in get_tree().get_nodes_in_group("interactables"):
 		if is_instance_valid(interactable) and interactable.has_method("reset_interaction"):
 			interactable.reset_interaction()
-	player.reset_run(Vector3(0.0, 1.0, 100.0))
+	if objective_interactables.is_empty():
+		setup_objective_markers()
+	sync_objective_markers()
+	player.reset_run(district_generator.spawn_position)
+	player.play_active = true
 	running = true
 	objective_sequence.reset_sequence()
 	objective_sequence.set_run_active(true)
@@ -304,7 +208,15 @@ func start_event(preset_name: String) -> void:
 		objective_sequence.start()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	tornado.configure(preset_name)
-	_on_phase_changed("FORMING")
+	_on_phase_changed(tornado.phase_name)
+
+func sync_objective_markers() -> void:
+	var positions: Dictionary = district_generator.key_positions
+	for marker in objective_interactables:
+		if not is_instance_valid(marker):
+			continue
+		if positions.has(marker.target_id):
+			marker.position = positions[marker.target_id]
 
 func setup_objectives() -> void:
 	objective_sequence = ObjectiveSequence.new()
@@ -350,12 +262,18 @@ func setup_objectives() -> void:
 	objective_sequence.objective_failed_or_blocked.connect(_on_objective_blocked)
 
 func setup_objective_markers() -> void:
-	var school := create_objective_marker("SchoolMarker", "school", "SCHOOL / CLINIC", Vector3(-72.0, 1.0, -58.0), true)
-	var radio := create_objective_marker("RadioMarker", "radio", "EMERGENCY RADIO", Vector3(76.0, 1.0, -58.0), false)
-	var bunker := create_objective_marker("BunkerMarker", "bunker", "REINFORCED BUNKER", Vector3(72.0, 1.0, 68.0), true)
-	var evacuation := create_objective_marker("EvacuationMarker", "evacuation", "EVACUATION ASSEMBLY", Vector3(0.0, 1.0, -112.0), true)
+	var positions: Dictionary = district_generator.key_positions
+	for target_id in ["school", "radio", "bunker", "evacuation"]:
+		if not positions.has(target_id):
+			push_warning("Objective markers cannot be placed until a valid district is generated.")
+			return
+	var school := create_objective_marker("SchoolMarker", "school", "SCHOOL / CLINIC", positions["school"], true)
+	var radio := create_objective_marker("RadioMarker", "radio", "EMERGENCY RADIO", positions["radio"], false)
+	var bunker := create_objective_marker("BunkerMarker", "bunker", "REINFORCED BUNKER", positions["bunker"], true)
+	var evacuation := create_objective_marker("EvacuationMarker", "evacuation", "EVACUATION ASSEMBLY", positions["evacuation"], true)
 	objective_interactables = [school, radio, bunker, evacuation]
 	for marker in objective_interactables:
+		marker.interaction_enabled = false
 		marker.interaction_completed.connect(_on_marker_completed)
 
 func create_objective_marker(marker_name: String, target_id: String, label_text: String, marker_position: Vector3, reaches_on_entry: bool) -> Interactable:
@@ -399,6 +317,10 @@ func _process(delta: float) -> void:
 		time_label.text = "Time: %.1f / %.0f" % [tornado.elapsed, tornado.duration]
 		phase_label.text = "Phase: %s  |  Wind: %.2fx" % [tornado.phase_name, tornado.wind_multiplier]
 		update_interaction_prompt()
+	if wind_notice_remaining > 0.0:
+		wind_notice_remaining = maxf(0.0, wind_notice_remaining - delta)
+		if wind_notice_remaining == 0.0:
+			wind_warning_label.text = ""
 	if Input.is_action_just_pressed("ui_cancel") and outcome_label.text != "":
 		show_start_again()
 
@@ -406,7 +328,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mouse_event := event as InputEventMouseButton
 		if running and mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_LEFT:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			set_cursor_captured(true)
 		return
 	if not running or not event is InputEventKey:
 		return
@@ -422,7 +344,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and running:
+		set_cursor_captured(true)
+
+func set_cursor_captured(captured: bool) -> void:
+	if captured and running:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif not captured:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _physics_process(delta: float) -> void:
 	if not running:
@@ -431,6 +359,8 @@ func _physics_process(delta: float) -> void:
 	for building in buildings:
 		if building.provides_shelter(player.global_position):
 			exposure = 0.25
+			if building.has_method("get_shelter_exposure"):
+				exposure = building.get_shelter_exposure(player.global_position)
 			break
 	player.set_shelter_exposure(exposure)
 	var wind: Vector3 = tornado.get_wind_at(player.global_position)
@@ -438,6 +368,19 @@ func _physics_process(delta: float) -> void:
 
 func _on_phase_changed(phase: String) -> void:
 	phase_label.text = "Phase: %s  |  Wind: %.2fx" % [phase, tornado.wind_multiplier]
+
+func _on_wind_shift_warning(direction: Vector2) -> void:
+	wind_warning_label.text = "WIND SHIFT IN 5s: %s" % compass_direction(direction)
+	wind_notice_remaining = 5.0
+
+func _on_wind_shifted(direction: Vector2) -> void:
+	wind_warning_label.text = "WIND SHIFTED: %s" % compass_direction(direction)
+	wind_notice_remaining = 3.0
+
+func compass_direction(direction: Vector2) -> String:
+	var directions := ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]
+	var index := int(round(direction.angle() / (TAU / directions.size()))) % directions.size()
+	return directions[index]
 
 func _on_objective_started(objective_id: String, title: String, prompt: String) -> void:
 	objective_label.text = "Objective: %s\n%s" % [title, prompt]

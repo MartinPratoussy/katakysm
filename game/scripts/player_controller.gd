@@ -5,7 +5,7 @@ signal defeated
 signal landed(height_drop)
 
 const GRAVITY := 24.0
-const WALK_SPEED := 7.0
+const WALK_SPEED := 4.0
 const SPRINT_SPEED := 10.0
 const JUMP_VELOCITY := 8.0
 const PLAYER_WIND_HORIZONTAL_SCALE := 0.22

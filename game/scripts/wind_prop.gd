@@ -27,8 +27,7 @@ func _physics_process(delta: float) -> void:
 		global_position.z = clamp(global_position.z, -bounded_area.y, bounded_area.y)
 		linear_velocity *= 0.25
 	if global_position.y < -4.0:
-		global_position.y = 1.0
-		linear_velocity = Vector3.ZERO
+		linear_velocity.y = 0.0
 
 func _on_body_entered(body: Node) -> void:
 	if report_cooldown > 0.0:

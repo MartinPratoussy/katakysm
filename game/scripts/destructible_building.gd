@@ -2,16 +2,19 @@ extends StaticBody3D
 
 const WindProp := preload("res://scripts/wind_prop.gd")
 const COLLAPSE_WIND_THRESHOLD := 24.0
+const STRUCTURAL_DAMAGE_RATE := 0.05
 
 var house_size := Vector3(5.0, 3.5, 5.0)
 var has_collapsed := false
 var designated_collapse := false
 var chunks: Array = []
 var wall_colliders: Array = []
+var structural_damage := 0.0
 
 func configure(size: Vector3, can_collapse: bool = false) -> void:
 	house_size = size
 	designated_collapse = can_collapse
+	structural_damage = 0.0
 	build_staged_house()
 
 func reset_building() -> void:
@@ -23,6 +26,7 @@ func reset_building() -> void:
 		child.free()
 	wall_colliders.clear()
 	has_collapsed = false
+	structural_damage = 0.0
 	build_staged_house()
 
 func build_staged_house() -> void:
@@ -80,13 +84,31 @@ func build_staged_house() -> void:
 	roof_collider.position = roof.position
 	add_child(roof_collider)
 
-func evaluate_collapse(phase_name: String, difficulty: String, wind_strength: float) -> void:
+func evaluate_collapse(_phase_name: String, _difficulty: String, wind_strength: float, delta: float) -> void:
 	if has_collapsed:
 		return
-	if not designated_collapse:
-		return
-	if difficulty == "Hard" and phase_name == "PEAK" and wind_strength >= COLLAPSE_WIND_THRESHOLD:
+	if wind_strength >= COLLAPSE_WIND_THRESHOLD * 0.55:
+		var excess_load := wind_strength - COLLAPSE_WIND_THRESHOLD * 0.55
+		structural_damage = minf(100.0, structural_damage + excess_load * STRUCTURAL_DAMAGE_RATE * delta)
+		if structural_damage >= 100.0 and wind_strength >= COLLAPSE_WIND_THRESHOLD:
+			collapse()
+
+func add_structural_damage(amount: float) -> void:
+	structural_damage = clamp(structural_damage + amount, 0.0, 100.0)
+	if structural_damage >= 100.0:
 		collapse()
+
+func get_shelter_exposure(world_position: Vector3) -> float:
+	if has_collapsed:
+		return 1.0
+	var local := world_position - global_position
+	if abs(local.x) > house_size.x * 0.48 or abs(local.z) > house_size.z * 0.48:
+		return 1.0
+	if local.y < 0.0 or local.y > house_size.y:
+		return 1.0
+	var floor_fraction := clampf(local.y / maxf(house_size.y, 1.0), 0.0, 1.0)
+	var damage_fraction := clampf(structural_damage / 100.0, 0.0, 0.8)
+	return 0.25 + floor_fraction * 0.2 + damage_fraction * 0.35
 
 func collapse() -> void:
 	if has_collapsed:
@@ -96,6 +118,9 @@ func collapse() -> void:
 	if is_inside_tree():
 		building_origin = global_position
 	for child in get_children():
+		if child is StaticBody3D:
+			child.queue_free()
+			continue
 		if child is CollisionShape3D:
 			child.disabled = true
 		if child is MeshInstance3D:
