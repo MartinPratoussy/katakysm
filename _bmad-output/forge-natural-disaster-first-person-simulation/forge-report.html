@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Forge Report - Natural Disaster First-Person Simulation</title>
+  <style>
+    :root { --ink:#17202a; --paper:#f5f0e6; --gold:#bd8d3a; --blue:#31566f; --red:#8f3d32; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#e8e2d7; color:var(--ink); font-family:Georgia,"Times New Roman",serif; }
+    main { max-width:980px; margin:auto; padding:48px 28px 64px; }
+    .sheet { background:var(--paper); border:1px solid #d2c7b2; border-radius:4px; box-shadow:0 14px 40px rgba(50,42,30,.15); overflow:hidden; }
+    header { display:flex; justify-content:space-between; gap:28px; align-items:center; padding:34px 40px 26px; border-bottom:1px solid #d5cab5; }
+    h1 { margin:0 0 8px; font-size:34px; }
+    .subtitle { margin:0; color:#5d6470; }
+    .seal { width:158px; height:158px; flex:none; }
+    section { padding:24px 40px; border-bottom:1px solid #ddd2bf; }
+    section:last-child { border-bottom:0; }
+    h2 { margin:0 0 14px; font-size:18px; text-transform:uppercase; letter-spacing:.12em; color:var(--blue); }
+    ul { margin:0; padding-left:21px; }
+    li { margin:8px 0; line-height:1.45; }
+    .voices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .voice { border:1px solid #d7cdbb; padding:14px; background:rgba(255,255,255,.35); }
+    .voice strong { display:block; margin-bottom:5px; }
+    .voice p { margin:0; line-height:1.4; }
+    .weak { color:#72512a; }
+    .open { color:#6d4053; }
+    @media (max-width:700px) {
+      header { align-items:flex-start; padding:24px; }
+      section { padding:20px 24px; }
+      .seal { width:120px; height:120px; }
+      .voices { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <article class="sheet">
+    <header>
+      <div>
+        <p class="subtitle">BMad Forge Idea · Session outcome</p>
+        <h1>Natural Disaster First-Person Simulation</h1>
+        <p>Goal: Clarify and understand the idea</p>
+      </div>
+      <svg class="seal" viewBox="0 0 160 160" role="img" aria-label="Clarified seal">
+        <defs>
+          <filter id="rough"><feTurbulence baseFrequency=".03" numOctaves="3" seed="8"/><feDisplacementMap in="SourceGraphic" scale="2"/></filter>
+        </defs>
+        <circle cx="80" cy="80" r="72" fill="#31566f" opacity=".12"/>
+        <circle cx="80" cy="80" r="66" fill="#31566f" stroke="#243f54" stroke-width="4" filter="url(#rough)"/>
+        <circle cx="80" cy="80" r="54" fill="none" stroke="#f5f0e6" stroke-width="2" stroke-dasharray="5 4"/>
+        <text x="80" y="69" text-anchor="middle" fill="#f5f0e6" font-size="19" font-weight="700" letter-spacing="2">CLARIFIED</text>
+        <text x="80" y="91" text-anchor="middle" fill="#f5f0e6" font-size="10" letter-spacing="1">IDEA FORGE</text>
+        <path d="M55 104h50" stroke="#f5f0e6" stroke-width="3"/>
+      </svg>
+    </header>
+
+    <section>
+      <h2>Outcome</h2>
+      <p>The idea is clearer: a first-person, single-block village survival scenario begins with a tornado that forms, weakens, and dissipates. The player survives by remaining alive through the event while the tornado lifts and throws objects, applying fall and impact damage through a health value.</p>
+    </section>
+
+    <section>
+      <h2>Locked decisions</h2>
+      <ul>
+        <li>The player's primary goal is to survive the tornado.</li>
+        <li>The win condition is staying alive until the tornado event ends.</li>
+        <li>The first scenario is one village block.</li>
+        <li>The tornado ends by forming, weakening, and dissipating.</li>
+        <li>The tornado must lift the player and apply fall or impact damage from fast-moving objects.</li>
+        <li>A health value decreases for fall and impact damage.</li>
+        <li>No engine, technology, or platform constraint is set yet.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Rejected / not yet settled</h2>
+      <p>There are no rejected options in this pass. The main unresolved branches remain open rather than being prematurely killed.</p>
+    </section>
+
+    <section>
+      <h2>Weak points that survive scrutiny</h2>
+      <ul>
+        <li class="weak">“Arcade-simulation” needs a specific balance between responsive physics and readable, repeatable play.</li>
+        <li class="weak">Responsive world effects are broad; specific collision and destruction behavior remains undefined.</li>
+        <li class="weak">Impact thresholds, health values, protection sources, and the visual language of damage are not defined.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Open branches</h2>
+      <ul>
+        <li class="open">The intended balance of arcade readability and physically plausible simulation.</li>
+        <li class="open">Concrete definitions for world responsiveness and asset interaction.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Voices that pressure-tested the idea</h2>
+      <div class="voices">
+        <div class="voice"><strong>📊 Mary · Business Analyst</strong><p>Separated the player's goal, the win condition, and the claims that need evidence.</p></div>
+        <div class="voice"><strong>🏗️ Winston · System Architect</strong><p>Forced the world scale and event architecture to become concrete.</p></div>
+        <div class="voice"><strong>😠 Grumbal · The Adversary</strong><p>Rejected vague “destruction” as insufficient and demanded a measurably physical effect.</p></div>
+        <div class="voice"><strong>🌪️ Mara · Storm-safety Coordinator</strong><p>A generated outside voice that pressed for unambiguous survival rules and credible impact consequences.</p></div>
+        <div class="voice"><strong>🧱 Ivo · Debris Systems Designer</strong><p>A generated outside voice that focused the first scenario on player lift, fall, and object impact.</p></div>
+      </div>
+    </section>
+  </article>
+</main>
+</body>
+</html>

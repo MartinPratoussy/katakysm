@@ -1,0 +1,249 @@
+extends Node3D
+
+const PlayerController := preload("res://scripts/player_controller.gd")
+const TornadoController := preload("res://scripts/tornado_controller.gd")
+const DestructibleBuilding := preload("res://scripts/destructible_building.gd")
+const WindProp := preload("res://scripts/wind_prop.gd")
+
+var player: CharacterBody3D
+var tornado: Node3D
+var buildings: Array = []
+var props: Array = []
+var hud: Control
+var health_label: Label
+var phase_label: Label
+var time_label: Label
+var outcome_label: Label
+var start_panel: Control
+var current_preset := "Normal"
+var running := false
+
+func _ready() -> void:
+	setup_environment()
+	setup_world()
+	setup_player()
+	setup_tornado()
+	setup_hud()
+
+func setup_environment() -> void:
+	var world := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.38, 0.46, 0.51)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.7, 0.75, 0.78)
+	environment.ambient_light_energy = 0.55
+	world.environment = environment
+	add_child(world)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55.0, -35.0, 0.0)
+	sun.light_energy = 1.2
+	add_child(sun)
+
+func setup_world() -> void:
+	var ground := StaticBody3D.new()
+	ground.name = "VillageGround"
+	var ground_mesh_instance := MeshInstance3D.new()
+	var ground_mesh := PlaneMesh.new()
+	ground_mesh.size = Vector2(50.0, 50.0)
+	ground_mesh_instance.mesh = ground_mesh
+	var ground_mat := StandardMaterial3D.new()
+	ground_mat.albedo_color = Color(0.24, 0.34, 0.24)
+	ground_mesh_instance.material_override = ground_mat
+	ground.add_child(ground_mesh_instance)
+	var ground_shape := CollisionShape3D.new()
+	var ground_collision_box := BoxShape3D.new()
+	ground_collision_box.size = Vector3(50.0, 0.2, 50.0)
+	ground_shape.shape = ground_collision_box
+	ground_shape.position.y = -0.1
+	ground.add_child(ground_shape)
+	add_child(ground)
+
+	var road := MeshInstance3D.new()
+	var road_mesh := BoxMesh.new()
+	road_mesh.size = Vector3(50.0, 0.03, 8.0)
+	road.mesh = road_mesh
+	var road_mat := StandardMaterial3D.new()
+	road_mat.albedo_color = Color(0.18, 0.18, 0.17)
+	road.material_override = road_mat
+	road.position.y = 0.02
+	add_child(road)
+
+	var building_positions := [
+		[Vector3(-10.0, 0.0, -8.0), Vector3(5.0, 3.5, 5.0), false],
+		[Vector3(10.0, 0.0, -8.0), Vector3(5.5, 4.0, 5.0), true],
+		[Vector3(-10.0, 0.0, 9.0), Vector3(5.0, 3.2, 5.0), false],
+	]
+	for data in building_positions:
+		var building := DestructibleBuilding.new()
+		building.name = "VillageBuilding"
+		building.position = data[0]
+		building.configure(data[1], data[2])
+		buildings.append(building)
+		add_child(building)
+
+	for i in range(14):
+		var prop := WindProp.new()
+		prop.name = "LooseProp%d" % i
+		prop.mass = 0.8 + (i % 3) * 0.4
+		prop.linear_damp = 0.05
+		prop.angular_damp = 0.08
+		prop.position = Vector3(randf_range(-16.0, 16.0), 0.55, randf_range(-16.0, 16.0))
+		var prop_mesh_instance := MeshInstance3D.new()
+		var prop_box := BoxMesh.new()
+		prop_box.size = Vector3(0.8, 0.5, 0.8)
+		prop_mesh_instance.mesh = prop_box
+		var prop_mat := StandardMaterial3D.new()
+		prop_mat.albedo_color = Color(0.55, 0.28, 0.12) if i % 2 == 0 else Color(0.22, 0.48, 0.65)
+		prop_mesh_instance.material_override = prop_mat
+		prop.add_child(prop_mesh_instance)
+		var prop_collider := CollisionShape3D.new()
+		var prop_shape := BoxShape3D.new()
+		prop_shape.size = prop_box.size
+		prop_collider.shape = prop_shape
+		prop.add_child(prop_collider)
+		props.append(prop)
+		add_child(prop)
+
+func setup_player() -> void:
+	player = PlayerController.new()
+	player.name = "Player"
+	player.position = Vector3(0.0, 1.0, 14.0)
+	player.play_active = false
+	add_child(player)
+
+func setup_tornado() -> void:
+	tornado = TornadoController.new()
+	tornado.name = "Tornado"
+	tornado.player = player
+	tornado.props = props
+	tornado.buildings = buildings
+	add_child(tornado)
+
+	var stem := MeshInstance3D.new()
+	stem.name = "TornadoVisual"
+	var cone := CylinderMesh.new()
+	cone.top_radius = 1.2
+	cone.bottom_radius = 5.5
+	cone.height = 12.0
+	cone.radial_segments = 24
+	stem.mesh = cone
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.34, 0.33, 0.31, 0.78)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stem.material_override = mat
+	stem.position.y = 6.0
+	tornado.add_child(stem)
+
+	tornado.event_won.connect(_on_event_won)
+	tornado.phase_changed.connect(_on_phase_changed)
+	player.health_changed.connect(_on_health_changed)
+	player.defeated.connect(_on_defeated)
+
+func setup_hud() -> void:
+	hud = Control.new()
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(hud)
+
+	var margin := MarginContainer.new()
+	margin.position = Vector2(18.0, 18.0)
+	margin.size = Vector2(420.0, 180.0)
+	hud.add_child(margin)
+	var hud_box := VBoxContainer.new()
+	margin.add_child(hud_box)
+
+	health_label = Label.new()
+	health_label.text = "Health: 100"
+	hud_box.add_child(health_label)
+	phase_label = Label.new()
+	phase_label.text = "Event: Select difficulty"
+	hud_box.add_child(phase_label)
+	time_label = Label.new()
+	time_label.text = "Time: --"
+	hud_box.add_child(time_label)
+
+	outcome_label = Label.new()
+	outcome_label.add_theme_font_size_override("font_size", 32)
+	outcome_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	outcome_label.set_anchors_preset(Control.PRESET_CENTER)
+	outcome_label.position = Vector2(-260.0, -70.0)
+	outcome_label.size = Vector2(520.0, 140.0)
+	hud.add_child(outcome_label)
+
+	start_panel = Control.new()
+	start_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.add_child(start_panel)
+	var center := VBoxContainer.new()
+	center.position = Vector2(520.0, 250.0)
+	center.size = Vector2(240.0, 220.0)
+	start_panel.add_child(center)
+	var title := Label.new()
+	title.text = "VILLAGE TORNADO"
+	title.add_theme_font_size_override("font_size", 28)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(title)
+	for preset_name in ["Easy", "Normal", "Hard"]:
+		var button := Button.new()
+		button.text = preset_name
+		button.pressed.connect(func(): start_event(preset_name))
+		center.add_child(button)
+	var help := Label.new()
+	help.text = "WASD move  |  Mouse look  |  Space jump\nShelter inside the buildings."
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(help)
+
+func start_event(preset_name: String) -> void:
+	current_preset = preset_name
+	start_panel.visible = false
+	outcome_label.text = ""
+	for building in buildings:
+		building.reset_building()
+	for prop in props:
+		prop.reset_prop()
+	player.reset_run(Vector3(0.0, 1.0, 14.0))
+	running = true
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	tornado.configure(preset_name)
+	_on_phase_changed("FORMING")
+
+func _process(delta: float) -> void:
+	if running:
+		var exposure := 1.0
+		for building in buildings:
+			if building.provides_shelter(player.global_position):
+				exposure = 0.25
+				break
+		player.set_shelter_exposure(exposure)
+		var wind: Vector3 = tornado.get_wind_at(player.global_position)
+		player.set_wind(wind, delta)
+		_on_health_changed(player.health)
+		time_label.text = "Time: %.1f / %.0f" % [tornado.elapsed, tornado.duration]
+		phase_label.text = "Phase: %s  |  Wind: %.2fx" % [tornado.phase_name, tornado.wind_multiplier]
+	if Input.is_action_just_pressed("ui_cancel") and outcome_label.text != "":
+		show_start_again()
+
+func _on_phase_changed(phase: String) -> void:
+	phase_label.text = "Phase: %s  |  Wind: %.2fx" % [phase, tornado.wind_multiplier]
+
+func _on_health_changed(value: float) -> void:
+	health_label.text = "Health: %d" % int(round(value))
+
+func _on_event_won() -> void:
+	if not running:
+		return
+	running = false
+	player.play_active = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	outcome_label.text = "SURVIVED\nPress Esc for difficulty menu"
+
+func _on_defeated() -> void:
+	running = false
+	tornado.stop()
+	player.play_active = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	outcome_label.text = "DEFEAT\nPress Esc for difficulty menu"
+
+func show_start_again() -> void:
+	start_panel.visible = true
+	outcome_label.text = ""
