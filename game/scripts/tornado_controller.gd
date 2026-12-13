@@ -12,6 +12,10 @@ const PRESETS := {
 	"Hard": {"duration": 120.0, "wind": 1.35},
 }
 
+const TORNADO_RADIUS := 13.0
+const STRONG_WIND_RADIUS := 7.0
+const MAX_WIND_VECTOR_MULTIPLIER := 1.45
+
 var preset_name := "Normal"
 var duration := 90.0
 var wind_multiplier := 1.0
@@ -78,12 +82,16 @@ func _process(delta: float) -> void:
 	tornado_center = Vector3(cos(angle) * moving_radius * 0.55, 0.0, sin(angle) * moving_radius * 0.55)
 	global_position = tornado_center
 
-	for prop in get_tree().get_nodes_in_group("wind_props"):
-		if is_instance_valid(prop):
-			apply_wind_to_prop(prop)
 	for building in buildings:
 		if is_instance_valid(building):
 			building.evaluate_collapse(phase_name, preset_name, get_wind_strength())
+
+func _physics_process(_delta: float) -> void:
+	if not active:
+		return
+	for prop in get_tree().get_nodes_in_group("wind_props"):
+		if is_instance_valid(prop):
+			apply_wind_to_prop(prop)
 
 func phase_progress() -> float:
 	var forming_end := duration / 6.0
@@ -103,7 +111,7 @@ func get_wind_at(position: Vector3) -> Vector3:
 		return Vector3.ZERO
 	var offset := position - tornado_center
 	var distance := Vector2(offset.x, offset.z).length()
-	var radius := 13.0
+	var radius := TORNADO_RADIUS
 	var distance_factor: float = clampf(1.0 - distance / radius, 0.0, 1.0)
 	if distance_factor <= 0.0:
 		return Vector3.ZERO
@@ -111,9 +119,11 @@ func get_wind_at(position: Vector3) -> Vector3:
 	if offset.length_squared() < 0.01:
 		tangent = Vector3.RIGHT
 	var inward := -Vector3(offset.x, 0.0, offset.z).normalized()
-	var lift := 1.0 if distance < 7.0 else 0.35
+	var lift := 1.0 if distance < STRONG_WIND_RADIUS else 0.55
 	var strength := get_wind_strength()
-	return (tangent * strength * 0.75 + inward * strength * 0.25 + Vector3.UP * strength * lift * 0.38) * distance_factor
+	var wind := tangent * strength * 0.82 + inward * strength * 0.28 + Vector3.UP * strength * lift * 1.25
+	wind = wind.limit_length(strength * MAX_WIND_VECTOR_MULTIPLIER)
+	return wind * distance_factor
 
 func apply_wind_to_prop(prop: RigidBody3D) -> void:
 	var wind := get_wind_at(prop.global_position)

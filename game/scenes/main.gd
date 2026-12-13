@@ -209,19 +209,23 @@ func start_event(preset_name: String) -> void:
 
 func _process(delta: float) -> void:
 	if running:
-		var exposure := 1.0
-		for building in buildings:
-			if building.provides_shelter(player.global_position):
-				exposure = 0.25
-				break
-		player.set_shelter_exposure(exposure)
-		var wind: Vector3 = tornado.get_wind_at(player.global_position)
-		player.set_wind(wind, delta)
 		_on_health_changed(player.health)
 		time_label.text = "Time: %.1f / %.0f" % [tornado.elapsed, tornado.duration]
 		phase_label.text = "Phase: %s  |  Wind: %.2fx" % [tornado.phase_name, tornado.wind_multiplier]
 	if Input.is_action_just_pressed("ui_cancel") and outcome_label.text != "":
 		show_start_again()
+
+func _physics_process(delta: float) -> void:
+	if not running:
+		return
+	var exposure: float = 1.0
+	for building in buildings:
+		if building.provides_shelter(player.global_position):
+			exposure = 0.25
+			break
+	player.set_shelter_exposure(exposure)
+	var wind: Vector3 = tornado.get_wind_at(player.global_position)
+	player.set_wind(wind, delta)
 
 func _on_phase_changed(phase: String) -> void:
 	phase_label.text = "Phase: %s  |  Wind: %.2fx" % [phase, tornado.wind_multiplier]

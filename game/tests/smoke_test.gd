@@ -8,6 +8,9 @@ var failures: Array[String] = []
 var checks := 0
 
 func _init() -> void:
+	call_deferred("_run_tests")
+
+func _run_tests() -> void:
 	test_fall_damage()
 	test_debris_damage()
 	test_health_clamp_and_defeat()
@@ -16,6 +19,10 @@ func _init() -> void:
 	test_durations_and_presets()
 	test_phase_transitions()
 	test_staged_collapse()
+	await test_tornado_prop_physics()
+	test_tornado_wind_physics()
+	test_wind_difficulty_scaling()
+	test_player_wind_shelter()
 
 	if failures.is_empty():
 		print("SMOKE PASS: %d checks passed" % checks)
@@ -138,3 +145,94 @@ func test_staged_collapse() -> void:
 		check(chunk.has_signal("impact_reported"), "detached chunks must report impacts")
 	building.free()
 	root.free()
+
+func test_tornado_prop_physics() -> void:
+	var world := Node3D.new()
+	get_root().add_child(world)
+
+	var ground := StaticBody3D.new()
+	var ground_shape := CollisionShape3D.new()
+	var ground_box := BoxShape3D.new()
+	ground_box.size = Vector3(20.0, 0.2, 20.0)
+	ground_shape.shape = ground_box
+	ground_shape.position.y = -0.1
+	ground.add_child(ground_shape)
+	world.add_child(ground)
+
+	var tornado := TornadoController.new()
+	tornado.moving_radius = 0.0
+	tornado.configure("Hard")
+	tornado.elapsed = tornado.duration * 0.82
+	world.add_child(tornado)
+
+	var prop := RigidBody3D.new()
+	prop.add_to_group("wind_props")
+	var prop_shape := CollisionShape3D.new()
+	var prop_box := BoxShape3D.new()
+	prop_box.size = Vector3(0.8, 0.5, 0.8)
+	prop_shape.shape = prop_box
+	prop.add_child(prop_shape)
+	prop.position = Vector3(3.0, 0.3, 2.0)
+	world.add_child(prop)
+
+	for _frame in range(20):
+		await physics_frame
+
+	check(prop.linear_velocity.y > 1.0, "peak Hard wind must lift a simulated loose prop")
+	check(Vector2(prop.linear_velocity.x, prop.linear_velocity.z).length() > 1.0, "peak Hard wind must move a simulated loose prop laterally")
+	world.free()
+
+func test_tornado_wind_physics() -> void:
+	var tornado := TornadoController.new()
+	get_root().add_child(tornado)
+	tornado.configure("Hard")
+	tornado.tornado_center = Vector3.ZERO
+	tornado.elapsed = tornado.duration * 0.82
+
+	var strong_wind := tornado.get_wind_at(Vector3(3.0, 0.0, 2.0))
+	check(strong_wind.y > 24.0, "peak Hard strong-wind lift must exceed gravity acceleration")
+	check(Vector2(strong_wind.x, strong_wind.z).length() > 15.0, "peak Hard wind must provide visible lateral acceleration")
+	check(strong_wind.length() <= 44.0, "tornado wind vector must remain bounded")
+
+	check(tornado.get_wind_at(Vector3(13.0, 0.0, 0.0)) == Vector3.ZERO, "body at tornado radius edge must receive no wind")
+	check(tornado.get_wind_at(Vector3(20.0, 0.0, 0.0)) == Vector3.ZERO, "body outside tornado field must receive no wind")
+	tornado.stop()
+	check(tornado.get_wind_at(Vector3(3.0, 0.0, 2.0)) == Vector3.ZERO, "inactive tornado must contribute no wind")
+	tornado.free()
+
+func test_wind_difficulty_scaling() -> void:
+	var position := Vector3(3.0, 0.0, 2.0)
+	var winds: Dictionary = {}
+	for preset_name in ["Easy", "Normal", "Hard"]:
+		var tornado := TornadoController.new()
+		tornado.configure(preset_name)
+		tornado.tornado_center = Vector3.ZERO
+		tornado.elapsed = tornado.duration * 0.82
+		winds[preset_name] = tornado.get_wind_at(position)
+		tornado.free()
+	check(winds["Normal"].length() > winds["Easy"].length(), "Normal peak wind must be stronger than Easy")
+	check(winds["Hard"].length() > winds["Normal"].length(), "Hard peak wind must be stronger than Normal")
+	check(winds["Hard"].y > winds["Normal"].y, "Hard peak wind must provide more lift than Normal")
+
+func test_player_wind_shelter() -> void:
+	var exposed := CharacterBody3D.new()
+	exposed.set_script(PlayerController)
+	exposed.set_shelter_exposure(1.0)
+
+	var sheltered := CharacterBody3D.new()
+	sheltered.set_script(PlayerController)
+	sheltered.set_shelter_exposure(0.25)
+	var wind := Vector3(20.0, 30.0, 10.0)
+	var delta := 1.0 / 60.0
+	for _frame in range(60):
+		exposed.set_wind(wind, delta)
+		sheltered.set_wind(wind, delta)
+		exposed.integrate_wind_velocity(delta)
+		sheltered.integrate_wind_velocity(delta)
+
+	check(exposed.wind_velocity.length() > 0.2, "exposed player must retain meaningful horizontal wind velocity")
+	check(exposed.wind_acceleration.is_equal_approx(sheltered.wind_acceleration * 4.0), "shelter must reduce horizontal wind acceleration to exactly 25 percent")
+	check(exposed.wind_velocity.length() > sheltered.wind_velocity.length(), "shelter must reduce retained horizontal wind motion")
+	check(exposed.velocity.y > sheltered.velocity.y, "exposed player must retain stronger lift than sheltered player")
+	exposed.free()
+	sheltered.free()
